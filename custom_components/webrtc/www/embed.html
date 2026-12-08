@@ -21,8 +21,9 @@
     </style>
 </head>
 <body>
-<script type="module" src="/webrtc/webrtc-camera.js"></script>
 <script type="module">
+    import '/webrtc/webrtc-camera.js';
+
     const config = {};
     for (const [k, v] of new URLSearchParams(location.search)) {
         if (v === 'true') config[k] = true;
