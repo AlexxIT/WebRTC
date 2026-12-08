@@ -15,7 +15,8 @@ class WebRTCCamera extends VideoRTC {
             throw new Error('`streams` must be a non-empty array');
         }
 
-        if (config.background) this.background = config.background;
+        // Reset background on config updates, but keep playback active in PiP.
+        this.background = !!config.background || !!(this.video && document.pictureInPictureElement === this.video);
 
         if (config.intersection === 0) this.visibilityThreshold = 0;
         else this.visibilityThreshold = config.intersection || 0.75;
