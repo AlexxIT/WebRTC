@@ -115,10 +115,10 @@ async def register_static_path(hass: HomeAssistant, url_path: str, path: str):
         from homeassistant.components.http import StaticPathConfig
 
         await hass.http.async_register_static_paths(
-            [StaticPathConfig(url_path, path, True)]
+            [StaticPathConfig(url_path, path, False)]
         )
     else:
-        hass.http.register_static_path(url_path, path)
+        hass.http.register_static_path(url_path, path, cache_headers=False)
 
 
 async def init_resource(hass: HomeAssistant, url: str, ver: str) -> bool:
