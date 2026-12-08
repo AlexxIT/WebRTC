@@ -78,19 +78,13 @@ def validate_binary(hass: HomeAssistant) -> Optional[str]:
     except:
         pass
 
-    # remove all old binaries
-    for file in os.listdir(hass.config.config_dir):
-        if BINARY_NAME.match(file):
-            _LOGGER.debug(f"Remove old binary: {file}")
-            os.remove(hass.config.path(file))
-
     # download new binary
     url = (
         f"https://github.com/AlexxIT/go2rtc/releases/download/"
         f"v{BINARY_VERSION}/{get_arch()}"
     )
     _LOGGER.debug(f"Download new binary: {url}")
-    r = requests.get(url)
+    r = requests.get(url, timeout=60)
     if not r.ok:
         return None
 
@@ -100,12 +94,20 @@ def validate_binary(hass: HomeAssistant) -> Optional[str]:
     if url.endswith(".zip"):
         raw = unzip(raw)
 
-    # save binary to config folder
-    with open(filename, "wb") as f:
+    # save binary to a temporary file
+    temp = filename + ".tmp"
+    with open(temp, "wb") as f:
         f.write(raw)
 
     # change binary access rights
-    os.chmod(filename, os.stat(filename).st_mode | stat.S_IEXEC)
+    os.chmod(temp, os.stat(temp).st_mode | stat.S_IEXEC)
+    os.replace(temp, filename)
+
+    # remove all old binaries
+    for file in os.listdir(hass.config.config_dir):
+        if file != os.path.basename(filename) and BINARY_NAME.match(file):
+            _LOGGER.debug(f"Remove old binary: {file}")
+            os.remove(hass.config.path(file))
 
     return filename
 
