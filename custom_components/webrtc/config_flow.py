@@ -26,16 +26,15 @@ class FlowHandler(ConfigFlow, domain=DOMAIN):
         if self._async_current_entries():
             return self.async_abort(reason="single_instance_allowed")
 
-        # check if we support this arch
-        if not utils.get_arch():
-            return self.async_abort(
-                reason="arch",
-                description_placeholders={"uname": str(platform.uname())},
-            )
-
         if user_input is not None:
             url = user_input.get(CONF_URL)
             if not url:
+                # Only a locally managed binary requires a supported architecture.
+                if not utils.get_arch() and not await utils.check_go2rtc(self.hass):
+                    return self.async_abort(
+                        reason="arch",
+                        description_placeholders={"uname": str(platform.uname())},
+                    )
                 # create config file first time
                 config = self.hass.config.path("go2rtc.yaml")
                 if not os.path.isfile(config):
