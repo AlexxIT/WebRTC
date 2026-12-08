@@ -137,8 +137,8 @@ class WebRTCCamera extends VideoRTC {
         const stream = this.config.streams[this.streamID];
         this.config.url = stream.url;
         this.config.entity = stream.entity;
-        this.mode = stream.mode || this.config.mode;
-        this.media = stream.media || this.config.media;
+        this.mode = stream.mode || this.config.mode || 'webrtc,mse,hls,mjpeg';
+        this.media = stream.media || this.config.media || 'video,audio';
         this.updateStreamUI();
 
         if (reload) {
