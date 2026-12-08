@@ -221,12 +221,21 @@ export class VideoRTC extends HTMLElement {
     /**
      * `CustomElement`. Invoked each time the custom element is disconnected from the
      * document's DOM.
+     * @param immediately {boolean} disconnect now instead of after `DISCONNECT_TIMEOUT`.
+     * Used when the page is hidden: the Android WebView pauses all JS timers right
+     * after hiding the page, so a delayed disconnect would never run, while the
+     * native RTCPeerConnection keeps receiving the stream.
      */
-    disconnectedCallback() {
-        if (this.background || this.disconnectTID) return;
+    disconnectedCallback(immediately = false) {
+        if (this.background) return;
+        if (this.disconnectTID) {
+            if (!immediately) return;
+            clearTimeout(this.disconnectTID);
+            this.disconnectTID = 0;
+        }
         if (this.wsState === WebSocket.CLOSED && this.pcState === WebSocket.CLOSED) return;
 
-        this.disconnectTID = setTimeout(() => {
+        const disconnect = () => {
             if (this.reconnectTID) {
                 clearTimeout(this.reconnectTID);
                 this.reconnectTID = 0;
@@ -235,7 +244,13 @@ export class VideoRTC extends HTMLElement {
             this.disconnectTID = 0;
 
             this.ondisconnect();
-        }, this.DISCONNECT_TIMEOUT);
+        };
+
+        if (immediately) {
+            disconnect();
+        } else {
+            this.disconnectTID = setTimeout(disconnect, this.DISCONNECT_TIMEOUT);
+        }
     }
 
     /**
@@ -286,7 +301,7 @@ export class VideoRTC extends HTMLElement {
         if ('hidden' in document && this.visibilityCheck) {
             document.addEventListener('visibilitychange', () => {
                 if (document.hidden) {
-                    this.disconnectedCallback();
+                    this.disconnectedCallback(true);
                 } else if (this.isConnected) {
                     this.connectedCallback();
                 }
