@@ -5,8 +5,9 @@ import platform
 import re
 import stat
 import subprocess
+import time
 import zipfile
-from threading import Thread
+from threading import Lock, Thread
 from typing import Optional
 from urllib.parse import urljoin
 
@@ -249,24 +250,37 @@ class Server(Thread):
         super().__init__(name=DOMAIN, daemon=True)
         self.binary = binary
         self.process = None
+        self.lock = Lock()
 
     @property
     def available(self):
         return self.process.poll() is None if self.process else False
 
     def run(self):
-        while self.binary:
-            self.process = subprocess.Popen(
-                [self.binary], stdout=subprocess.PIPE, stderr=subprocess.STDOUT
-            )
+        while True:
+            with self.lock:
+                if not self.binary:
+                    return
+                self.process = subprocess.Popen(
+                    [self.binary], stdout=subprocess.PIPE, stderr=subprocess.STDOUT
+                )
 
             # check alive
             while self.process.poll() is None:
                 line = self.process.stdout.readline()
                 if line == b"":
                     break
-                _LOGGER.debug(line[:-1].decode())
+                _LOGGER.debug(line[:-1].decode(errors="replace"))
+
+            # Ensure the process has exited before restarting.
+            self.process.wait()
+
+            # Avoid a tight restart loop if the process keeps crashing.
+            if self.binary:
+                time.sleep(1)
 
     def stop(self, *args):
-        self.binary = None
-        self.process.terminate()
+        with self.lock:
+            self.binary = None
+            if self.process and self.process.poll() is None:
+                self.process.terminate()
