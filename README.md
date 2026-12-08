@@ -355,6 +355,8 @@ media_player:
 
 The `audio` option is optional and defaults to `auto`. You can specify an audio codec manually if automatic codec selection doesn't work with your camera.
 
+The optional `volume_entity` (e.g. `number.tapo_camera_speaker_volume`) links volume control to a `number` or `input_number` entity.
+
 ## FAQ
 
 **Q. External access with WebRTC doesn't work**  
