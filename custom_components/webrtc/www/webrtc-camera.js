@@ -530,6 +530,7 @@ class WebRTCCamera extends VideoRTC {
             this.requestFullscreen = () => new Promise((resolve, reject) => {
                 try {
                     video.webkitEnterFullscreen();
+                    resolve();
                 } catch (e) {
                     reject(e);
                 }
