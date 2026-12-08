@@ -178,6 +178,20 @@ shortcuts:  # custom shortcuts, default none
 
 Pan, tilt, zoom controls: [PTZ config examples](https://github.com/AlexxIT/WebRTC/wiki/PTZ-Config-Examples).
 
+**Tap action**
+
+```yaml
+type: custom:webrtc-camera
+entity: camera.generic_stream
+ui: true
+tap_action:
+  action: more-info
+```
+
+Supports Home Assistant [dashboard actions](https://www.home-assistant.io/dashboards/actions/) with `ui: true`.
+When a tap action other than `none` is configured, `mouse_double_click_zoom` and `touch_tap_drag_zoom` are disabled.
+Other digital PTZ gestures and the card's controls remain available.
+
 **Paused by default**
 
 ```yaml

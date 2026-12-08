@@ -42,6 +42,7 @@ class WebRTCCamera extends VideoRTC {
          *     muted: boolean,
          *     intersection: number,
          *     ui: boolean,
+         *     tap_action: {action: string},
          *     style: string,
          *     background: boolean,
          *
@@ -285,13 +286,26 @@ class WebRTCCamera extends VideoRTC {
         if (!this.config.poster) this.video.poster = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='150'/%3E";
     }
 
+    get hasTapAction() {
+        const action = this.config.tap_action && this.config.tap_action.action;
+        return !!(this.config.ui && action && action !== 'none');
+    }
+
     renderDigitalPTZ() {
         if (this.config.digital_ptz === false) return;
+        const options = Object.assign({}, this.config.digital_ptz, {
+            persist_key: this.config.url || this.config.entity,
+        });
+        // Tap actions take priority over double-tap zoom gestures.
+        if (this.hasTapAction) {
+            options.mouse_double_click_zoom = false;
+            options.touch_tap_drag_zoom = false;
+        }
         new DigitalPTZ(
             this.querySelector('.player'),
             this.querySelector('.player .ptz-transform'),
             this.video,
-            Object.assign({}, this.config.digital_ptz, {persist_key: this.config.url || this.config.entity})
+            options
         );
     }
 
@@ -469,6 +483,34 @@ class WebRTCCamera extends VideoRTC {
 
         this.video.controls = false;
         this.video.style.pointerEvents = 'none';
+
+        if (this.hasTapAction) {
+            const player = this.querySelector('.player');
+            let down;
+            const moved = ev => Math.hypot(ev.clientX - down.clientX, ev.clientY - down.clientY) > 10;
+            const cancel = () => { down = null; };
+
+            player.addEventListener('pointerdown', ev => {
+                down = ev.isPrimary && ev.button === 0 ? ev : null;
+            });
+            player.addEventListener('pointermove', ev => {
+                if (down && ev.pointerId === down.pointerId && moved(ev)) cancel();
+            });
+            player.addEventListener('pointercancel', cancel);
+            player.addEventListener('pointerleave', cancel);
+            player.addEventListener('pointerup', ev => {
+                const tap = down && ev.pointerId === down.pointerId && ev.button === 0 &&
+                    !moved(ev) && ev.timeStamp - down.timeStamp < 400;
+                cancel();
+                if (!tap || !this.hasTapAction) return;
+
+                this.dispatchEvent(new CustomEvent('hass-action', {
+                    bubbles: true,
+                    composed: true,
+                    detail: {config: this.config, action: 'tap'},
+                }));
+            });
+        }
 
         const card = this.querySelector('.card');
         card.insertAdjacentHTML('beforebegin', `
