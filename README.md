@@ -91,7 +91,8 @@ As a `url` you can use:
 As a `entity` you can use almost any camera from Hass.
 
 As a `poster` you can use:
-- `http`-link (should be publicly available link)
+- `http`-link (should be accessible to the browser)
+- local static image, e.g. `/local/camera.png` for `www/camera.png` in the Home Assistant config directory
 - camera `entity` from Hass
 - stream `name` from the go2rtc config
 - `Jinja2` template (should render camera `entity` or stream `name`)
@@ -241,6 +242,12 @@ style: '.screenshot {display: none}'
 
 ```yaml
 style: '.pictureinpicture {display: none}'
+```
+
+**Hide loading spinner** (with `ui: true`)
+
+```yaml
+style: '.spinner {display: none !important}'
 ```
 
 **Shortcuts position**
