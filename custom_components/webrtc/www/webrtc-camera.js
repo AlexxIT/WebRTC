@@ -10,6 +10,11 @@ class WebRTCCamera extends VideoRTC {
     setConfig(config) {
         if (!config.url && !config.entity && !config.streams) throw new Error('Missing `url` or `entity` or `streams`');
 
+        // Streams are optional, but an empty list breaks stream selection.
+        if (config.streams !== undefined && (!Array.isArray(config.streams) || !config.streams.length)) {
+            throw new Error('`streams` must be a non-empty array');
+        }
+
         if (config.background) this.background = config.background;
 
         if (config.intersection === 0) this.visibilityThreshold = 0;
