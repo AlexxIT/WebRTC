@@ -291,7 +291,7 @@ class WebRTCCamera extends VideoRTC {
             this.querySelector('.player'),
             this.querySelector('.player .ptz-transform'),
             this.video,
-            Object.assign({}, this.config.digital_ptz, {persist_key: this.config.url})
+            Object.assign({}, this.config.digital_ptz, {persist_key: this.config.url || this.config.entity})
         );
     }
 
