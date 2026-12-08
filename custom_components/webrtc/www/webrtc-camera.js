@@ -39,6 +39,9 @@ class WebRTCCamera extends VideoRTC {
          *         entity: string,
          *         mode: string,
          *         media: string,
+         *         muted: boolean,
+         *         service: string,
+         *         service_data: Object,
          *     }>,
          *
          *     title: string,
@@ -139,6 +142,7 @@ class WebRTCCamera extends VideoRTC {
         this.config.entity = stream.entity;
         this.mode = stream.mode || this.config.mode || 'webrtc,mse,hls,mjpeg';
         this.media = stream.media || this.config.media || 'video,audio';
+        if (this.video && stream.muted !== undefined) this.video.muted = stream.muted;
         this.updateStreamUI();
 
         if (reload) {
@@ -322,7 +326,8 @@ class WebRTCCamera extends VideoRTC {
         const mode = this.querySelector('.mode');
         mode.addEventListener('click', () => this.nextStream(true));
 
-        if (this.config.muted) this.video.muted = true;
+        const stream = this.config.streams[this.streamID];
+        this.video.muted = stream.muted !== undefined ? stream.muted : !!this.config.muted;
         if (this.config.poster_remote) this.video.poster = this.config.poster;
         // without a poster, Android WebView draws its grey play-button placeholder whenever the video has
         // no frame (before the first one and while switching MSE -> WebRTC). A transparent image hides it;
@@ -688,6 +693,11 @@ class WebRTCCamera extends VideoRTC {
             }
             if (isStream) {
                 this.nextStream(true);
+                const value = this.config.streams[this.streamID];
+                if (value.service && this.hass) {
+                    const [domain, name] = value.service.split('.');
+                    this.hass.callService(domain, name, value.service_data || {}).catch(console.warn);
+                }
                 return;
             }
             if (icon === 'mdi:play') {

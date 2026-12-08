@@ -128,6 +128,7 @@ streams:
     icon: mdi:video  # icon is optional (ui: true)
     mode: webrtc  # mode is optional
     media: video  # media is optional
+    muted: true   # muted is optional
   - url: go2rtc_stream_sd
     name: SD
     icon: mdi:video-outline
@@ -137,6 +138,9 @@ streams:
 
 **PS.** You can change the active stream by clicking on the `mode` label. Or by clicking on the stream name or icon with enabled `ui: true`.
 Use `style: '.stream-name {display: none}'` to show only stream icons (set an `icon` for each stream).
+
+A stream can override the initial `muted` setting and set the mute state whenever it is selected. If `muted` is omitted, switching to that stream preserves the current mute state.
+You can also specify `service` and optional `service_data` (like in `shortcuts`) to call a Home Assistant service when the stream is selected by clicking the stream name or icon (`ui: true`). The service is not called on card initialization, reconnection or when clicking the `mode` label.
 
 **Full**
 
