@@ -1,194 +1,283 @@
 # WebRTC Camera
 
 [![hacs_badge](https://img.shields.io/badge/HACS-Default-orange.svg)](https://github.com/hacs/integration)
-![](https://img.shields.io/github/stars/AlexxIT/WebRTC?style=flat-square&logo=github) 
-![](https://img.shields.io/github/forks/AlexxIT/WebRTC?style=flat-square&logo=github) 
+![](https://img.shields.io/github/stars/AlexxIT/WebRTC?style=flat-square&logo=github)
+![](https://img.shields.io/github/forks/AlexxIT/WebRTC?style=flat-square&logo=github)
 
-[Home Assistant](https://www.home-assistant.io/) custom component for real-time viewing of almost any camera stream using [WebRTC](https://en.wikipedia.org/wiki/WebRTC) and other technologies.
+[Home Assistant](https://www.home-assistant.io/) custom integration and dashboard card for low-latency camera streaming, powered by [go2rtc](https://github.com/AlexxIT/go2rtc).
 
-**Starting with version 3** the streaming server has been changed from [RTSPtoWebRTC](https://github.com/deepch/RTSPtoWebRTC) to [go2rtc](https://github.com/AlexxIT/go2rtc).
+- WebRTC, MSE, HLS and MJPEG playback with automatic selection based on codecs, browser capabilities and network conditions
+- Home Assistant camera entities, go2rtc streams and direct camera URLs
+- Multiple streams, custom controls, digital zoom and physical PTZ
+- Two-way audio and audio playback on supported cameras
+- Chromecast support and stream sharing
 
 ---
 
 <!-- TOC -->
-* [go2rtc](#go2rtc)
 * [Installation](#installation)
 * [Configuration](#configuration)
+* [go2rtc](#go2rtc)
 * [Custom card](#custom-card)
+  * [Access permissions](#access-permissions)
+  * [Options](#options)
+  * [Multiple streams](#multiple-streams)
+  * [Controls](#controls)
+  * [Styling](#styling)
 * [Templates](#templates)
 * [Two-way audio](#two-way-audio)
 * [Snapshots to Telegram](#snapshots-to-telegram)
 * [Cast or share stream](#cast-or-share-stream)
 * [Stream to camera](#stream-to-camera)
-* [FAQ](#faq)
-* [Debug](#debug)
-* [Known work cameras](#known-work-cameras)
+* [Troubleshooting](#troubleshooting)
+  * [FAQ](#faq)
+  * [Debug](#debug)
+* [Related projects](#related-projects)
 <!-- TOC -->
-
-## go2rtc
-
-![](https://img.shields.io/github/stars/AlexxIT/go2rtc?style=flat-square&logo=github) 
-![](https://img.shields.io/docker/pulls/alexxit/go2rtc?style=flat-square&logo=docker&logoColor=white&label=pulls)
-![](https://img.shields.io/github/downloads/AlexxIT/go2rtc/total?color=blue&style=flat-square&logo=github)  
-
-This component uses the [go2rtc](https://github.com/AlexxIT/go2rtc) application as a streaming server:
-
-- lowest possible streaming latency for many supported protocols
-- streaming from RTSP, RTMP, HTTP (FLV/MJPEG/JPEG), HomeKit cameras, USB cameras and other sources
-- streaming to RTSP, WebRTC, MSE/MP4 or MJPEG
-- support popular codec H264/H265, AAC, PCMU/PCMA, OPUS
-- on-the-fly transcoding for unsupported codecs via FFmpeg
-- autoselect streaming technology based on stream codecs, browser capabilities, network configuration
-
-**Read more in the go2rtc [docs](https://github.com/AlexxIT/go2rtc)!**
-
-You can install go2rtc in several ways:
-
-1. **Basic users** - this component will automatically download and run the latest version of go2rtc, you don't need to do anything yourself.
-2. **Advanced users** - install the [go2rtc](https://github.com/AlexxIT/go2rtc#go2rtc-home-assistant-add-on) or [Frigate 12+](https://docs.frigate.video/) add-on.
-3. **Hakers** - install go2rtc as [binary](https://github.com/AlexxIT/go2rtc#go2rtc-binary) or [Docker](https://github.com/AlexxIT/go2rtc#go2rtc-docker) on any server in LAN.
-
-You can change the go2rtc settings by adding the `go2rtc.yaml` file to your Hass configuration folder.
-
-**Important.** go2rtc runs its own web interface on port `1984` without a password. There you can see a list of active camera streams. Anyone on your LAN can **access them without a password**. You can disable this in the go2rtc config.
-
-**PS.** There is also another nice card with go2rtc support - [Frigate Lovelace Card](https://github.com/dermotduffy/frigate-hass-card).
 
 ## Installation
 
-**Method 1.** [HACS](https://hacs.xyz/) > Integrations > Plus > **WebRTC Camera** > Install
+**Method 1.** Open [HACS](https://hacs.xyz/), search for **WebRTC Camera** and download the integration.
 
-**Method 2.** Manually copy `webrtc` folder from [latest release](https://github.com/AlexxIT/WebRTC/releases/latest) to `/config/custom_components` folder.
+[![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=AlexxIT&repository=WebRTC&category=integration)
+
+**Method 2.** Download the [latest release](https://github.com/AlexxIT/WebRTC/releases/latest) and copy the `custom_components/webrtc` folder to `/config/custom_components/`.
+
+Restart Home Assistant after installation.
+
+## Configuration
+
+[![Add integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=webrtc)
+
+1. Go to Settings > Devices & services > Add integration > **WebRTC Camera**.
+2. Select the [go2rtc server](#go2rtc) to use. Leave the URL empty for automatic setup, or enter the address of an existing server (e.g. `http://192.168.1.123:1984/`).
+3. If prompted, configure access to the go2rtc WebUI and RTSP server.
+4. Add a [custom card](#custom-card) to your dashboard using the card configuration examples below.
+
+If the integration is not listed, verify the installation, restart Home Assistant and refresh the browser (clear its cache if necessary).
+
+The integration provides a custom dashboard card and two actions: `webrtc.create_link` and `webrtc.dash_cast`. Both actions require administrator access when called with a user context. It does not create camera entities. Optional [media player entities](#stream-to-camera) can be configured in YAML.
 
 <details>
-  <summary>Additional steps if you are using the UI in YAML mode: add card to resources</summary>
+  <summary>Dashboard resources in YAML mode</summary>
 
-  The `custom_card` will be automatically registered with the Home Assistant UI, except when you are managing the UI in YAML mode.
-  If you are managing the UI in YAML mode then add this to your UI resources for the `custom:webrtc-camera` card to work:
+  The integration registers the card automatically: as a dashboard resource in storage mode or as an extra JavaScript module in YAML mode. For YAML resources, especially when using Chromecast, add the following resource if needed:
+
   ```yaml
   url: /webrtc/webrtc-camera.js
   type: module
   ```
-  - Refresh your browser 
 
+  Refresh the browser. Do not add a duplicate resource if the card is already registered.
 </details>
 
-## Configuration
+## go2rtc
 
-Settings > Devices & Services > Add Integration > **WebRTC Camera**
+![](https://img.shields.io/github/stars/AlexxIT/go2rtc?style=flat-square&logo=github)
+![](https://img.shields.io/docker/pulls/alexxit/go2rtc?style=flat-square&logo=docker&logoColor=white&label=pulls)
+![](https://img.shields.io/github/downloads/AlexxIT/go2rtc/total?color=blue&style=flat-square&logo=github)
 
-If the integration is not in the list, you need to clear the browser cache.
+This integration uses [go2rtc](https://github.com/AlexxIT/go2rtc) as its streaming server. go2rtc supports RTSP, RTMP, HTTP, HomeKit, USB cameras and many other sources, popular codecs (H.264/H.265, AAC, PCMU/PCMA, Opus), and optional transcoding via FFmpeg.
 
-Component **doesn't create devices and entities**. It creates only two services and lovelace custom card.
+You can use go2rtc in several ways:
+
+1. **Automatic setup** - leave the server URL empty. The integration reuses a local go2rtc instance if available; otherwise, it downloads and runs the go2rtc version selected by the integration for supported architectures.
+2. **Home Assistant add-on** - use the [go2rtc](https://github.com/AlexxIT/go2rtc#go2rtc-home-assistant-add-on) or [Frigate](https://docs.frigate.video/) add-on. During setup, the integration checks for local go2rtc and supported Frigate add-on addresses and may prefill the URL.
+3. **External server** - run go2rtc as a [standalone binary](https://github.com/AlexxIT/go2rtc#go2rtc-binary) or [Docker container](https://github.com/AlexxIT/go2rtc#go2rtc-docker) and enter its HTTP API base URL during setup. The server must be reachable from Home Assistant.
+
+To configure an instance managed by this integration, edit `go2rtc.yaml` in the Home Assistant configuration directory and restart Home Assistant. For add-ons and external servers, use their own configuration.
+
+**Security.** By default, go2rtc can expose its WebUI/API on port `1984` and RTSP server on port `8554` without authentication. Other devices that can reach these ports may access your camera streams. When setting up the managed instance, you can restrict either port to localhost and configure a username and password. For existing instances, review the [go2rtc configuration](https://github.com/AlexxIT/go2rtc#configuration). Do not expose unauthenticated API or RTSP ports to the Internet. Home Assistant entity permissions do not protect clients that connect directly to go2rtc.
+
+See the [go2rtc documentation](https://github.com/AlexxIT/go2rtc) for supported sources, codecs, transcoding and network configuration.
 
 ## Custom card
 
-**Access permissions:** Non-admin users can view camera entities and camera/image posters only if they have read permission for the corresponding entity in Home Assistant. Raw sources (`url`, including go2rtc stream names), custom `server` addresses and server-side templates require administrator access. The `webrtc.create_link` and `webrtc.dash_cast` services also require administrator access when called with a user context. Existing public embed links retain their expiration and open limits.
+**Minimal examples** (choose one):
 
-As a `url` you can use:
-- any protocol supported by go2rtc (`rtsp`, `rtmp`, `http`, `onvif`, `dvrip`, `homekit`, `roborock`, etc.)
-- stream `name` from the go2rtc config
-- `Jinja2` template (should render supported protocol or stream `name`)
-
-As a `entity` you can use almost any camera from Hass.
-
-As a `poster` you can use:
-- `http`-link (should be accessible to the browser)
-- local static image, e.g. `/local/camera.png` for `www/camera.png` in the Home Assistant config directory
-- camera `entity` from Hass
-- stream `name` from the go2rtc config
-- `Jinja2` template (should render camera `entity` or stream `name`)
-
-**Minimal**
+Use a Home Assistant camera entity (recommended for shared dashboards):
 
 ```yaml
-type: 'custom:webrtc-camera'
-url: 'rtsp://rtsp:12345678@192.168.1.123:554/av_stream/ch0'
+type: custom:webrtc-camera
+entity: camera.generic_stream
 ```
 
-**or**
+Use a stream name from your go2rtc configuration (administrators only):
 
 ```yaml
-type: 'custom:webrtc-camera'
-url: 'camera1'  # stream name from go2rtc.yaml
+type: custom:webrtc-camera
+url: camera1
 ```
 
-**or**
+Use a direct camera URL (administrators only):
 
 ```yaml
-type: 'custom:webrtc-camera'
-entity: camera.generic_stream  # change to your camera entity_id
+type: custom:webrtc-camera
+url: rtsp://user:password@192.168.1.123:554/av_stream/ch0
 ```
 
-**or**
+### Access permissions
+
+Authenticated, active Home Assistant users can use the card subject to their permissions:
+
+| Source or option | Non-admin users |
+| --- | --- |
+| `entity: camera.*` | Requires read permission for the camera entity |
+| `poster: camera.*` or `image.*` | Requires read permission for the corresponding entity |
+| `poster`: static image or direct HTTP(S) URL | Loaded by the browser; the image must be accessible to it |
+| `url`: direct source or go2rtc stream name | Administrators only |
+| `poster`: go2rtc stream name | Administrators only |
+| `server`: custom go2rtc server | Administrators only |
+| Server-side Jinja2 templates | Administrators only |
+
+For shared dashboards, use `entity` and, if needed, a permitted camera or image entity as `poster`. Do not use a raw `url`, a custom `server`, or server-side templates for non-admin viewers. For administrators, a configured go2rtc stream name avoids embedding camera credentials in the dashboard configuration.
+
+The `webrtc.create_link` and `webrtc.dash_cast` actions require administrator access when called with a user context. Existing public embed links retain their expiration and open limits (see [Cast or share stream](#cast-or-share-stream)).
+
+### Options
+
+Specify `url`, `entity` or a non-empty `streams` list. When `streams` is specified, it defines the sources instead of the top-level `url` and `entity`. If both `entity` and `url` are provided for a source, `entity` takes precedence.
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `url` | - | Source URL supported by go2rtc, stream name or Jinja2 template (administrators only) |
+| `entity` | - | Home Assistant camera entity (requires read permission) |
+| `streams` | - | Non-empty list of selectable sources; see [Multiple streams](#multiple-streams) |
+| `mode` | `webrtc,mse,hls,mjpeg` | Comma-separated playback modes |
+| `media` | `video,audio` | Comma-separated media types: `video`, `audio`, `microphone` (WebRTC only) |
+| `server` | - | go2rtc HTTP API base URL; overrides the integration's server for stream WebSocket connections (administrators only) |
+| `ui` | `false` | Custom video controls instead of native browser controls |
+| `live_indicator` | `false` | Video activity and estimated player buffer delay |
+| `title` | - | Card title |
+| `poster` | - | Placeholder image |
+| `muted` | `false` | Initial mute state; browser autoplay policies may still require muted playback |
+| `intersection` | `0.75` | Viewport visibility observer threshold (0–1); `0` disables viewport observation |
+| `background` | `false` | Keep streaming when the card is not displayed |
+| `digital_ptz` | enabled | Digital zoom and pan; set `false` to disable |
+| `ptz` | - | Physical PTZ controls; see [PTZ config examples](https://github.com/AlexxIT/WebRTC/wiki/PTZ-Config-Examples) |
+| `shortcuts` | - | Custom shortcut buttons |
+| `tap_action` | - | Dashboard tap action (requires `ui: true`) |
+| `style` | - | Custom CSS |
+
+Supported playback modes: `webrtc`, `webrtc/tcp`, `mse`, `hls`, `mp4`, `mjpeg`. Use `webrtc/tcp` instead of `webrtc` to filter out UDP ICE candidates. The `mp4` mode displays periodic MP4 snapshots and is not enabled by default. See the [go2rtc documentation](https://github.com/AlexxIT/go2rtc) for codec and browser compatibility.
+
+`url` accepts any supported go2rtc source (e.g. `rtsp`, `rtmp`, `http`, `onvif`, `dvrip`, `homekit`, `roborock`). See [Templates](#templates) for dynamic URLs.
+
+`poster` accepts:
+
+- an HTTP(S) URL accessible to the browser
+- a local static image, e.g. `/local/camera.png` for `www/camera.png` in the Home Assistant configuration directory
+- a Home Assistant `camera.*` or `image.*` entity (requires read permission)
+- a go2rtc stream name (administrators only; resolved using the integration's go2rtc server)
+- a Jinja2 template rendering a camera or image entity ID or go2rtc stream name (administrators only)
+
+The `server` override applies to stream WebSocket connections. Stream-name posters and proxied HLS requests use the integration's configured server.
+
+The live indicator shows `LIVE` when recent video frames have been detected and `NOT LIVE` otherwise. Its time value represents the estimated player buffer delay when available, or the time since the last detected frame. It is not the end-to-end camera latency.
+
+### Multiple streams
+
+Use a non-empty `streams` list to switch between camera sources (e.g. HD and SD). This example uses go2rtc stream names and requires administrator access:
 
 ```yaml
-type: 'custom:webrtc-camera'
+type: custom:webrtc-camera
+ui: true
 streams:
-  - url: go2rtc_stream_hd
-    name: HD      # name is optional
-    icon: mdi:video  # icon is optional (ui: true)
-    mode: webrtc  # mode is optional
-    media: video  # media is optional
-    muted: true   # muted is optional
-  - url: go2rtc_stream_sd
+  - url: camera_hd
+    name: HD
+    icon: mdi:video
+  - url: camera_sd
     name: SD
     icon: mdi:video-outline
-    mode: mse
-    media: audio
 ```
 
-**PS.** You can change the active stream by clicking on the `mode` label. Or by clicking on the stream name or icon with enabled `ui: true`.
-Use `style: '.stream-name {display: none}'` to show only stream icons (set an `icon` for each stream).
+| Stream option | Description |
+| --- | --- |
+| `url` | go2rtc source URL, stream name or Jinja2 template (administrators only) |
+| `entity` | Home Assistant camera entity ID (alternative to `url`; requires read permission) |
+| `name` | Optional display name; defaults to `S0`, `S1`, etc. |
+| `icon` | Optional icon displayed with `ui: true` |
+| `mode` | Override the card's playback modes |
+| `media` | Override the card's requested media types |
+| `muted` | Override mute state when this stream is selected; if omitted, switching preserves the current mute state |
+| `service` | Optional Home Assistant action called when this stream is selected using the custom stream control |
+| `service_data` | Optional data for `service` |
 
-A stream can override the initial `muted` setting and set the mute state whenever it is selected. If `muted` is omitted, switching to that stream preserves the current mute state.
-You can also specify `service` and optional `service_data` (like in `shortcuts`) to call a Home Assistant service when the stream is selected by clicking the stream name or icon (`ui: true`). The service is not called on card initialization, reconnection or when clicking the `mode` label.
+Click the mode label to cycle through streams, or click the stream name or icon when `ui: true`. Use `style: '.stream-name {display: none}'` to show only stream icons (set an `icon` for each stream).
 
-**Full**
+**Per-stream playback and actions**
 
-**All settings are optional!** Only required setting - `url` or `entity` or `streams`.
+For non-admin users, use permitted camera entities for all streams. Any configured action is still subject to Home Assistant permissions.
 
 ```yaml
-type: 'custom:webrtc-camera'
-
-url: 'rtsp://rtsp:12345678@192.168.1.123:554/av_stream/ch0'
-entity: camera.generic_stream
-mode: webrtc,webrtc/tcp,mse,hls,mjpeg  # stream technology, default all of them
-media: video,audio  # select only video or audio track, default both
-
-server: http://192.168.1.123:1984/     # custom go2rtc server address, default empty
-
-ui: true  # custom video controls, default false
-
-live_indicator: true  # show video activity and estimated player buffer delay, default false
-
-digital_ptz:  # digital zoom and pan via mouse/touch, defaults:
-  mouse_drag_pan: true 
-  mouse_wheel_zoom: true
-  mouse_double_click_zoom: true
-  touch_drag_pan: true 
-  touch_pinch_zoom: true  
-  touch_tap_drag_zoom: true 
-  persist: true  # zoom factor and viewport position survive page reloads
-
-# digital_ptz: false  # to disable all mouse/touch digital zoom and pan
-
-title: My super camera  # optional card title
-poster: https://home-assistant.io/images/cast/splash.png  # still image when stream is loading
-muted: true  # initial mute toggle state, default is false (unmuted)
-
-intersection: 0.75  # auto stop stream when less than 75% of video element is in the screen, 50% by default
-background: true  # run stream when not displayed (ex. for quick video loading), default false
-
-shortcuts:  # custom shortcuts, default none
-- name: Record
-  icon: mdi:record-circle-outline
-  service: switch.toggle
-  service_data:
-    entity_id: switch.camera_record
+type: custom:webrtc-camera
+ui: true
+streams:
+  - entity: camera.driveway
+    name: Driveway
+    mode: webrtc
+    media: video,audio
+    muted: true
+  - entity: camera.front_door
+    name: Door
+    mode: mse
+    media: video,audio
+    muted: false
+    service: light.turn_on
+    service_data:
+      entity_id: light.front_door
 ```
 
+The action is not called during initialization, reconnection or when clicking the mode label. It is called only when selecting a stream through the custom stream control (`ui: true`).
+
+**Paused by default**
+
+```yaml
+type: custom:webrtc-camera
+poster: image.front_door_snapshot
+streams:
+  - url: ''                    # show only the poster
+  - entity: camera.front_door  # start the live stream when selected
+```
+
+### Controls
+
+**Digital PTZ**
+
+Digital zoom and pan are enabled by default. The following options show the defaults:
+
+```yaml
+digital_ptz:
+  mouse_drag_pan: true
+  mouse_wheel_zoom: true
+  mouse_double_click_zoom: true
+  touch_drag_pan: true
+  touch_pinch_zoom: true
+  touch_tap_drag_zoom: true
+  persist: true  # save zoom and pan in browser storage across page reloads
+```
+
+Set `digital_ptz: false` to disable digital PTZ.
+
+**Physical PTZ**
+
 Pan, tilt, zoom controls: [PTZ config examples](https://github.com/AlexxIT/WebRTC/wiki/PTZ-Config-Examples).
+
+**Shortcuts**
+
+```yaml
+shortcuts:
+  - name: Record
+    icon: mdi:record-circle-outline
+    service: switch.toggle
+    service_data:
+      entity_id: switch.camera_record
+  - name: Camera settings
+    icon: mdi:cog
+    more_info: camera.front_door
+```
+
+Use `service` and optional `service_data` to call a Home Assistant action, or `more_info` to open an entity's More Info dialog.
 
 **Tap action**
 
@@ -201,103 +290,111 @@ tap_action:
 ```
 
 Supports Home Assistant [dashboard actions](https://www.home-assistant.io/dashboards/actions/) with `ui: true`.
-When a tap action other than `none` is configured, `mouse_double_click_zoom` and `touch_tap_drag_zoom` are disabled.
-Other digital PTZ gestures and the card's controls remain available.
+When a tap action other than `none` is configured, `mouse_double_click_zoom` and `touch_tap_drag_zoom` are disabled. Other digital PTZ gestures and the card's controls remain available.
 
-**Paused by default**
+### Styling
 
-```yaml
-type: custom:webrtc-camera
-poster: dahua1-snap  # stream name from go2rtc.yaml (http-snapshot)
-streams:
-  - url: ''          # empty url, so only poster will be shown
-  - url: dahua1      # stream name from go2rtc.yaml (rtsp-stream)
-```
+Common CSS examples:
 
 **Video aspect ratio** [issue](https://github.com/AlexxIT/WebRTC/issues/21)
 
 ```yaml
-style: "video {aspect-ratio: 16/9; object-fit: fill;}"
+style: 'video {aspect-ratio: 16/9; object-fit: fill;}'
 ```
 
 **Video rotation**
 
-1. On client (free CPU):
+1. On the client (no server-side transcoding):
    ```yaml
    style: 'video {transform: rotate(90deg); aspect-ratio: 1}'
    ```
-2. On server - [FFmpeg transcoding](https://github.com/AlexxIT/go2rtc#source-ffmpeg) (high CPU cost)
+2. On the server - [FFmpeg transcoding](https://github.com/AlexxIT/go2rtc#source-ffmpeg) (may increase CPU usage).
 
-**Hide mode label**
+<details>
+  <summary>More CSS examples</summary>
 
-```yaml
-style: '.mode {display: none}'
-```
+  **Hide mode label**
 
-**Hide fullscreen button**
+  ```yaml
+  style: '.mode {display: none}'
+  ```
 
-```yaml
-style: '.fullscreen {display: none}'
-```
+  **Hide fullscreen button**
 
-**Hide screenshot button**
+  ```yaml
+  style: '.fullscreen {display: none}'
+  ```
 
-```yaml
-style: '.screenshot {display: none}'
-```
+  **Hide screenshot button**
 
-**Hide PIP button**
+  ```yaml
+  style: '.screenshot {display: none}'
+  ```
 
-```yaml
-style: '.pictureinpicture {display: none}'
-```
+  **Hide PiP button**
 
-**Hide loading spinner** (with `ui: true`)
+  ```yaml
+  style: '.pictureinpicture {display: none}'
+  ```
 
-```yaml
-style: '.spinner {display: none !important}'
-```
+  **Hide loading spinner** (with `ui: true`)
 
-**Shortcuts position**
+  ```yaml
+  style: '.spinner {display: none !important}'
+  ```
 
-```yaml
-style: ".shortcuts {left: unset; top: 25px; right: 5px; display: flex; flex-direction: column}"
-```
+  **Shortcuts position**
 
-**PTZ position**
+  ```yaml
+  style: ".shortcuts {left: unset; top: 25px; right: 5px; display: flex; flex-direction: column}"
+  ```
 
-```yaml
-style: ".ptz {right: unset; left: 10px}"
-```
+  **PTZ position**
 
-**Mode label position**
+  ```yaml
+  style: ".ptz {right: unset; left: 10px}"
+  ```
 
-```yaml
-style: '.header {bottom: 6px} .mode {position: absolute; bottom: 0px}'
-```
+  **Mode label position**
 
-**Header line position**
+  ```yaml
+  style: '.header {bottom: 6px} .mode {position: absolute; bottom: 0px}'
+  ```
 
-```yaml
-style: '.header {top: unset; bottom: 6px}'
-```
+  **Header line position**
+
+  ```yaml
+  style: '.header {top: unset; bottom: 6px}'
+  ```
+
+</details>
 
 ## Templates
 
-[New in v3.6.0](https://github.com/AlexxIT/WebRTC/releases/tag/v3.6.0).
+The card supports two different template languages:
 
-- Card options `shortcuts`, `style` and `ptz` supports JavaScript templates
-- In `shortcuts` and `style` you can use `states` related templates
-- In `ptz` you can use `streamName`/`streamID` related templates (useful for card with multiple templates)
+- **Jinja2** (`{{ ... }}`) runs in Home Assistant and is supported in `url` and `poster` for administrators only.
+- **JavaScript** (`${ ... }`) runs in the browser and is supported in `shortcuts`, `style` and `ptz`.
+
+For Jinja2, `url` should render a supported go2rtc source or stream name. A `poster` template should render a camera entity ID, image entity ID or go2rtc stream name. Arbitrary templated HTTP(S) image URLs are not supported; direct image URLs are loaded by the browser without server-side template rendering.
+
+```yaml
+type: custom:webrtc-camera
+url: "{{ states('input_select.camera_stream') }}"
+```
+
+For JavaScript templates in `shortcuts` and `style`, use `states` to access Home Assistant entity states:
 
 ```yaml
 shortcuts:
   - name: Barn Light
-    icon: ${ states['light.yeelight_lamp'].state === 'on' ? 'mdi:outdoor-lamp':'mdi:lamp' }
+    icon: "${ states['light.yeelight_lamp'].state === 'on' ? 'mdi:outdoor-lamp' : 'mdi:lamp' }"
     service: light.toggle
     service_data:
       entity_id: light.yeelight_lamp
 ```
+
+In `ptz`, use `this.streamName` or `this.streamID` to refer to the current stream:
 
 ```yaml
 ptz:
@@ -305,50 +402,52 @@ ptz:
   data_left:
     message: Left for ${ this.streamName } clicked
   data_right:
-    message: Rigth for ${ this.streamID } clicked
+    message: Right for ${ this.streamID } clicked
 ```
 
 ## Two-way audio
 
-[New in v3.4.0](https://github.com/AlexxIT/WebRTC/releases/tag/v3.4.0).
+Requirements:
 
-- Only for [supported sources](https://github.com/AlexxIT/go2rtc#two-way-audio) in go2rtc
-- Only for Hass with HTTPS access, this limitation is [from the browsers](https://stackoverflow.com/questions/52759992/how-to-access-camera-and-microphone-in-chrome-without-https)
-- Only for WebRTC mode
-- HTTPS is also important for Hass Mobile App!
+- a [supported two-way audio source](https://github.com/AlexxIT/go2rtc#two-way-audio) in go2rtc
+- WebRTC playback mode
+- a [secure browser context](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia) (normally HTTPS) and permission to access the microphone
 
-You should add `microphone` to `media` param. You can use two streams: one with mic, second without:
+Add `microphone` to `media`. You can use two streams: one without a microphone and one with it. The following example uses a go2rtc stream name and requires administrator access:
 
 ```yaml
-type: 'custom:webrtc-camera'
+type: custom:webrtc-camera
+ui: true
 streams:
   - url: go2rtc_stream
+    name: Listen
   - url: go2rtc_stream
+    name: Talk
     mode: webrtc
     media: video,audio,microphone
 ```
 
-**PS.** For Hass [Mobile App](https://www.home-assistant.io/integrations/mobile_app/) ensure that you can use microphone with the built-in [Assist](https://www.home-assistant.io/voice_control/).
+For the Home Assistant [mobile app](https://www.home-assistant.io/integrations/mobile_app/), ensure that microphone access also works with the built-in [Assist](https://www.home-assistant.io/voice_control/). HTTPS is recommended for mobile app access.
 
 ## Snapshots to Telegram
 
-[read more](https://github.com/AlexxIT/go2rtc/wiki/Snapshot-to-Telegram)
+See the [go2rtc Wiki](https://github.com/AlexxIT/go2rtc/wiki/Snapshot-to-Telegram).
 
 ## Cast or share stream
 
-Component support streaming to [Google Cast](https://www.home-assistant.io/integrations/cast/) Chromecast devices (including Android TV and Google Smart Screen). Read more in [wiki](https://github.com/AlexxIT/WebRTC/wiki/Cast-or-share-camera-stream).
+The integration supports streaming to [Google Cast](https://www.home-assistant.io/integrations/cast/) devices, including Chromecast, supported Android TV devices and smart displays. Use the `webrtc.dash_cast` action.
 
-Also component support creating a temporary or permanent link to a stream without sharing access to you Home Assistant. Read more in [wiki](https://github.com/AlexxIT/WebRTC/wiki/Cast-or-share-camera-stream).
+Use the `webrtc.create_link` action to create a temporary or permanent stream link without granting access to your Home Assistant account. Both `webrtc.create_link` and `webrtc.dash_cast` require administrator access when called with a user context. Existing public embed links retain their expiration and open limits. Treat shared links as secrets: anyone with a valid link can access the stream. Prefer limited lifetimes and access counts when sharing.
+
+See the [cast or share camera stream guide](https://github.com/AlexxIT/WebRTC/wiki/Cast-or-share-camera-stream).
 
 ## Stream to camera
 
-[New in v3.1.0](https://github.com/AlexxIT/WebRTC/releases/tag/v3.1.0).
+go2rtc supports playing audio files (e.g. [music](https://www.home-assistant.io/integrations/media_source/) or [TTS](https://www.home-assistant.io/integrations/#text-to-speech)) and live streams (e.g. radio) on cameras with [two-way audio](https://github.com/AlexxIT/go2rtc#two-way-audio) support.
 
-go2rtc support play audio files (ex. [music](https://www.home-assistant.io/integrations/media_source/) or [TTS](https://www.home-assistant.io/integrations/#text-to-speech)) and live streams (ex. radio) on cameras with [two way audio](https://github.com/AlexxIT/go2rtc#two-way-audio) support. You need to:
-
-1. Check if your camera has supported [two way audio](https://github.com/AlexxIT/go2rtc#two-way-audio) source
-2. Setup camera stream in [go2rtc.yaml config](https://github.com/AlexxIT/go2rtc#configuration)
-3. Create virtual [Media Players](https://www.home-assistant.io/integrations/media_player/) for your cameras in `configuration.yaml`:
+1. Check if your camera has a supported two-way audio source.
+2. Configure the camera stream in [go2rtc](https://github.com/AlexxIT/go2rtc#configuration).
+3. Create virtual [media players](https://www.home-assistant.io/integrations/media_player/) for your cameras in `configuration.yaml`:
 
 ```yaml
 media_player:
@@ -359,23 +458,34 @@ media_player:
   - platform: webrtc
     name: Tapo Camera
     stream: tapo
+    volume_entity: number.tapo_camera_speaker_volume
 ```
 
-The `audio` option is optional and defaults to `auto`. You can specify an audio codec manually if automatic codec selection doesn't work with your camera.
+The `audio` option defaults to `auto`. Specify an audio codec manually if automatic codec selection does not work with your camera.
 
-The optional `volume_entity` (e.g. `number.tapo_camera_speaker_volume`) links volume control to a `number` or `input_number` entity.
+The optional `volume_entity` links volume control to an existing `number` or `input_number` entity. Omit it if your camera has no such entity.
 
-## FAQ
+## Troubleshooting
 
-**Q. External access with WebRTC doesn't work**  
-A. [Read more](https://github.com/AlexxIT/WebRTC/issues/378) and don't create new issues.
+### FAQ
 
-**Q. Audio doesn't work**  
-A. Check what audio codec your camera outputs. And what technology do you use to watch videos. Different technologies support different codecs.
+| Problem | What to check |
+| --- | --- |
+| Custom element doesn't exist | Verify installation and integration setup, check dashboard resources, restart Home Assistant and refresh the browser. |
+| Works for admin but not another user / HTTP 403 | Check [access permissions](#access-permissions). Use permitted camera/image entities, not raw URLs, go2rtc stream names, custom servers or server-side templates. |
+| Loading... / no video | Test the source directly in the go2rtc WebUI (if enabled and accessible); check the source URL, credentials and supported codecs. |
+| WebRTC doesn't work remotely | Check network connectivity and ICE candidates in go2rtc. Try `mode: mse` for comparison. See [issue #378](https://github.com/AlexxIT/WebRTC/issues/378) and the [go2rtc documentation](https://github.com/AlexxIT/go2rtc). |
+| No audio | Check the source audio codec, active playback mode, `media`, mute state and browser autoplay restrictions. |
+| Microphone doesn't work | Check [two-way audio requirements](#two-way-audio) and browser or app permissions. |
+| High latency | Check the active playback mode and source latency. The live indicator is not an end-to-end latency measurement. |
+| High CPU usage | Check if go2rtc is using FFmpeg to transcode streams; avoid unnecessary transcoding. |
+| Stream stops when scrolling or switching tabs | Check `intersection` and `background`. Set `intersection: 0` to disable viewport observation or `background: true` to keep streaming in the background. |
+| Duplicate card resources | Check dashboard resources and remove duplicate entries for `/webrtc/webrtc-camera.js`. |
+| go2rtc server not available | Check the configured URL, server logs and whether the managed binary supports your OS and architecture. |
 
-## Debug
+### Debug
 
-Add to your `configuration.yaml`:
+Add to your `configuration.yaml` and restart Home Assistant (merge with an existing `logger` section if present):
 
 ```yaml
 logger:
@@ -384,43 +494,19 @@ logger:
     custom_components.webrtc: debug
 ```
 
-## Known work cameras
+Also check the go2rtc logs and your browser's developer console (including WebSocket errors).
 
-| Brand        | Models                                                | Comment                                                                                                                                                                                                                              |
-|--------------|-------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| ActiveCam    | AC-D2121IR3                                           |                                                                                                                                                                                                                                      |
-| ActiveCam    | AC-D7121IR1W                                          | support sound                                                                                                                                                                                                                        |
-| Android      | [IP Webcam Pro][1]                                    | support sound, `rtsp://192.168.1.123:8080/h264_ulaw.sdp`                                                                                                                                                                             |
-| C-tronics    | CTIPC-690C                                            | support sound, main : `rtsp://username:password@192.168.1.xx:554/11` or `onvif://username:password@192.168.1.xx:8080?subtype=MainStreamProfileToken`                                                                                 |
-| Dahua        | DH-IPC-HDPW1431FP-AS-0280B, VTO2211G-P                | support sound                                                                                                                                                                                                                        |
-| Dahua        | VTO2202F-P-S2                                         | [read more](https://github.com/blakeblackshear/frigate/discussions/2572)                                                                                                                                                             |
-| EZVIZ        | C3S                                                   | `rtsp://admin:pass@192.168.1.123:554/h264/ch01/main/av_stream` and `/h264/ch01/sub/av_stream`                                                                                                                                        |
-| EZVIZ        | C3W, C3WN, C6CN, C6T                                  | `rtsp://admin:pass@192.168.1.123:554/h264_stream`                                                                                                                                                                                    |
-| EZVIZ        | C8C                                                   | `rtsp://admin:pass@192.168.1.123:554/channel80`                                                                                                                                                                                      |
-| Foscam       | C1                                                    | `rtsp://user:pass@192.168.1.123:554/videoMain`                                                                                                                                                                                       |
-| Foscam       | C2M, R2M                                              | `rtsp://user:pass@192.168.1.123:88/videoMain`                                                                                                                                                                                        |
-| GW Security  | GW5088IP                                              | `rtsp://192.168.1.123:554/mpeg4cif?username=admin&password=123456`                                                                                                                                                                   |
-| GW Security  | GW5078IP                                              | `rtsp://192.168.1.123:554/stream0?username=admin&password=123456`                                                                                                                                                                    |
-| GW Security  | GW5071IP                                              | Not working yet, something similar to `rtsp://admin:123456@192.168.0.207:554/live/main` or `rtsp://192.168.0.207:554/live/main?username=admin&password=123456`                                                                       |
-| Hikvision    | DS-2CD2T47G1-L, DS-2CD1321-I, DS-2CD2143G0-IS         | `rtsp://user:pass@192.168.1.123:554/ISAPI/Streaming/Channels/102`                                                                                                                                                                    |
-| Hikvision    | IPC-HDW3849H-AS-PV, IPC-EW5531-AS                     | wired to nvr DHI-NVR2108HS-8P-I using [custom component](https://github.com/rroller/dahua)                                                                                                                                           |
-| Imou         | IPC-F42-B2E3 (Bullet 2C 4MP)                          | `rtsp://admin:password@192.168.1.123:554/cam/realmonitor?channel=1&subtype=0`                                                                                                                                                        |
-| QNAP         | QUSBCam2                                              | `rtsp://username:password@192.168.1.123:554/channel1` [docs](https://www.qnap.com/en/how-to/faq/article/what-is-the-qusbcam2-rtsp-url-format)                                                                                        |
-| Raspberry Pi | PiCam                                                 | [read more](https://github.com/AlexxIT/WebRTC/issues/261)                                                                                                                                                                            |
-| Reolink      | RLC-410, RLC-410W, RLC-510WA, E1 Pro, E1 Zoom, 4505MP | RLC-510WA support sound, E1 Zoom support sound, PTZ and zoom                                                                                                                                                                         |
-| Reolink      | E1                                                    | `rtsp://admin:password@192.168.1.123:554/h264Preview_01_main`                                                                                                                                                                        |
-| Sonoff       | GK-200MP2-B                                           | support sound and [PTZ](https://github.com/AlexxIT/SonoffLAN#sonoff-gk-200mp2-b-camera), `rtsp://rtsp:12345678@192.168.1.123:554/av_stream/ch0` and `/av_stream/ch1`                                                                 |
-| SriHome      | SH035                                                 | `rtsp://192.168.xxx.xxx:8554/profile0` and `/profile1` and `/profile2`                                                                                                                                                               |
-| Topvico      |                                                       | `rtsp://192.168.1.123:8554/stream0` or `rtsp://192.168.1.123:554/ch0_0.264`                                                                                                                                                          |
-| TP-Link      | Tapo C100/C200/C210/C220/C310                         | `rtsp://user:pass@192.168.1.123:554/stream1` and `/stream2`                                                                                                                                                                          |
-| TVT/Secutech | NVR-0808B2-8P                                         | `rtsp://user:pass@192.168.1.123:554/chID=1&streamType=main` and `chID=2&streamType=main`                                                                                                                                             |
-| TVT/Secutech | IPC5-DF28SN                                           | `rtsp://user:pass@192.168.1.123:554/profile1` and `/profile2`                                                                                                                                                                        |
-| Unifi        | G4 Dome, G4 doorbell, G3 Bullet, G3 Flex              | Copy the rtsps link from the camera's settings in Unifi Protect, but change the link to `rstp://` (it defaults to rstps://), change the port to `7447`, and remove any query params                                                  |
-| Wyze         | Cam v2/v3, Cam Pan v1/v2                              | support sound                                                                                                                                                                                                                        |
-| Xiaomi       | Dafang                                                | [with hack](https://github.com/EliasKotlyar/Xiaomi-Dafang-Hacks), `rtsp://192.168.1.123:8554/unicast` <br> Video: H264, size: 1920x1080, bitrate: 1000, format: VBR, frame rate: 10 <br> Audio: PCMU, rate in: 8000, rate out: 44100 |
-| Yale         | SV-4CFDVR-2, SV-DAFX                                  | `rtsp://admin:password@192.168.1.123/cam/realmonitor?channel=1&subtype=0`                                                                                                                                                            |
-| Yale         | SV-DPFX                                               | `rtsp://admin:password@192.168.1.123/cam/realmonitor?channel=1&subtype=1`                                                                                                                                                            |
-| Yi           | Hi3518e Chipset                                       | [with hack](https://github.com/alienatedsec/yi-hack-v5)                                                                                                                                                                              |
-| Yi           | MStar Infinity Chipset                                | [with hack](https://github.com/roleoroleo/yi-hack-MStar)                                                                                                                                                                             |
+Before opening an [issue](https://github.com/AlexxIT/WebRTC/issues), check the FAQ and search existing issues. Include:
 
-[1]: https://play.google.com/store/apps/details?id=com.pas.webcam.pro
+- Home Assistant, WebRTC Camera and go2rtc versions, and how go2rtc is installed
+- browser or Home Assistant app version and platform, and whether the affected user is an administrator
+- card configuration, relevant go2rtc stream configuration, active playback mode and source codecs
+- whether the stream works directly in go2rtc, steps to reproduce and relevant logs
+
+Remove camera credentials, access tokens, private URLs and stream-sharing link IDs before posting.
+
+## Related projects
+
+- [go2rtc](https://github.com/AlexxIT/go2rtc) - streaming server and source configuration
+- [Advanced Camera Card](https://github.com/dermotduffy/advanced-camera-card) - another Home Assistant dashboard card with go2rtc support
+- [WebRTC Camera Wiki](https://github.com/AlexxIT/WebRTC/wiki) - additional configuration examples
