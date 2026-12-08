@@ -459,7 +459,7 @@ class WebRTCCamera extends VideoRTC {
             return;
         }
 
-        const ts = new Date().toISOString().substring(0, 19).replaceAll('-', '').replaceAll(':', '');
+        const ts = new Date().toISOString().substring(0, 19).replace(/[-:]/g, '');
         a.download = `snapshot_${ts}.jpeg`;
         a.click();
     }
