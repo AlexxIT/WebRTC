@@ -154,6 +154,8 @@ server: http://192.168.1.123:1984/     # custom go2rtc server address, default e
 
 ui: true  # custom video controls, default false
 
+live_indicator: true  # show video activity and estimated player buffer delay, default false
+
 digital_ptz:  # digital zoom and pan via mouse/touch, defaults:
   mouse_drag_pan: true 
   mouse_wheel_zoom: true

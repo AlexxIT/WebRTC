@@ -47,6 +47,7 @@ class WebRTCCamera extends VideoRTC {
          *     muted: boolean,
          *     intersection: number,
          *     ui: boolean,
+         *     live_indicator: boolean,
          *     tap_action: {action: string},
          *     style: string,
          *     background: boolean,
@@ -88,6 +89,7 @@ class WebRTCCamera extends VideoRTC {
         if (this.video) {
             this.ondisconnect();
             this.onconnect();
+            this.startLiveIndicator();
         }
     }
 
@@ -149,6 +151,23 @@ class WebRTCCamera extends VideoRTC {
     /** @return {string} */
     get streamName() {
         return this.config.streams[this.streamID].name || `S${this.streamID}`;
+    }
+
+    connectedCallback() {
+        super.connectedCallback();
+        this.startLiveIndicator();
+    }
+
+    disconnectedCallback() {
+        this.stopLiveIndicator();
+        super.disconnectedCallback();
+    }
+
+    ondisconnect() {
+        const restart = !!this.liveMonitor;
+        this.stopLiveIndicator();
+        super.ondisconnect();
+        if (restart) this.startLiveIndicator();
     }
 
     oninit() {
@@ -760,6 +779,105 @@ class WebRTCCamera extends VideoRTC {
                 shortcuts.innerHTML = innerHTML;
             }
         });
+    }
+
+    startLiveIndicator() {
+        if (!this.config.live_indicator) return this.stopLiveIndicator();
+        if (!this.isConnected || this.liveMonitor) return;
+
+        if (!this.liveBadge) {
+            this.shadowRoot.querySelector('style').insertAdjacentHTML('afterend', `
+                <style>
+                    .live-indicator {
+                        position: absolute;
+                        bottom: 5px;
+                        left: 50%;
+                        transform: translateX(-50%);
+                        padding: 3px 8px;
+                        border-radius: 4px;
+                        background: rgba(0, 0, 0, 0.75);
+                        font-weight: bold;
+                        white-space: nowrap;
+                        pointer-events: none;
+                        z-index: 1;
+                    }
+                </style>
+            `);
+            this.querySelector('.card').insertAdjacentHTML('beforeend', '<div class="live-indicator"></div>');
+            this.liveBadge = this.querySelector('.live-indicator');
+        }
+
+        const video = this.video, badge = this.liveBadge;
+        badge.hidden = false;
+        const frames = () => {
+            if (video.getVideoPlaybackQuality) {
+                const q = video.getVideoPlaybackQuality();
+                return q.totalVideoFrames - q.droppedVideoFrames;
+            }
+            return (video.webkitDecodedFrameCount || 0) - (video.webkitDroppedFrameCount || 0);
+        };
+        let count = frames(), lastFrame = -Infinity, snapshot = false;
+        let statsPC = null, jitter = null, pending = false;
+
+        // MJPEG and MP4 snapshots are rendered using the video poster.
+        const observer = new MutationObserver(() => {
+            if (this.wsState === WebSocket.OPEN && video.poster.startsWith('data:image/jpeg;base64,')) {
+                lastFrame = performance.now();
+                snapshot = true;
+            }
+        });
+        observer.observe(video, {attributes: true, attributeFilter: ['poster']});
+
+        const update = () => {
+            const total = frames();
+            if (!video.paused && total > count) {
+                lastFrame = performance.now();
+                snapshot = false;
+            }
+            count = total;
+            const age = (performance.now() - lastFrame) / 1000;
+            const live = age < 3;
+            const pc = !snapshot && this.pcState === WebSocket.OPEN ? this.pc : null;
+            if (pc !== statsPC) {
+                statsPC = pc;
+                jitter = null;
+            }
+            // Mean jitter buffer delay for the current video receiver, not camera latency.
+            if (live && pc && !pending) {
+                pending = true;
+                pc.getStats().then(stats => {
+                    if (pc !== statsPC) return;
+                    jitter = null;
+                    stats.forEach(r => {
+                        if (r.type === 'inbound-rtp' && (r.kind || r.mediaType) === 'video' &&
+                            r.jitterBufferEmittedCount && Number.isFinite(r.jitterBufferDelay)) {
+                            jitter = r.jitterBufferDelay / r.jitterBufferEmittedCount;
+                        }
+                    });
+                }).catch(() => { if (pc === statsPC) jitter = null; }).then(() => { pending = false; });
+            }
+            const ranges = video.buffered;
+            const buffer = pc ? jitter : !snapshot && ranges.length ?
+                Math.max(0, ranges.end(ranges.length - 1) - video.currentTime) : null;
+            badge.style.color = live ? '#3bd16f' : '#ff4040';
+            badge.title = live && buffer !== null ? 'Estimated player buffer delay' : 'Time since last detected frame';
+            badge.textContent = live ? `LIVE · ${(buffer === null ? age : buffer).toFixed(2)}s` :
+                Number.isFinite(age) ? `NOT LIVE · ${Math.floor(age)}s` : 'NOT LIVE';
+        };
+        update();
+        const timer = setInterval(update, 1000);
+        this.liveMonitor = () => {
+            clearInterval(timer);
+            observer.disconnect();
+            statsPC = null;
+            badge.hidden = true;
+        };
+    }
+
+    stopLiveIndicator() {
+        if (!this.liveMonitor) return;
+        this.liveMonitor();
+        this.liveMonitor = null;
     }
 
     renderStyle() {
