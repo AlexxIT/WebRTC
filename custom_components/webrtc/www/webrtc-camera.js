@@ -629,6 +629,7 @@ class WebRTCCamera extends VideoRTC {
         const shortcuts = this.querySelector('.shortcuts');
         shortcuts.addEventListener('click', ev => {
             const value = this.config.shortcuts[ev.target.dataset.index];
+            if (!value) return;
             if (value.more_info !== undefined) {
                 const event = new Event('hass-more-info', {
                     bubbles: true,
