@@ -23,7 +23,7 @@ PLATFORM_SCHEMA = PLATFORM_SCHEMA.extend(
     {
         vol.Required(CONF_NAME): cv.string,
         vol.Required("stream"): cv.string,
-        vol.Required("audio"): cv.string,
+        vol.Optional("audio", default="auto"): cv.string,
     },
     extra=vol.REMOVE_EXTRA,
 )

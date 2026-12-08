@@ -316,8 +316,7 @@ go2rtc support play audio files (ex. [music](https://www.home-assistant.io/integ
 
 1. Check if your camera has supported [two way audio](https://github.com/AlexxIT/go2rtc#two-way-audio) source
 2. Setup camera stream in [go2rtc.yaml config](https://github.com/AlexxIT/go2rtc#configuration)
-3. Check audio codec, that your [camera supports](https://github.com/AlexxIT/go2rtc#stream-to-camera)
-4. Create virtual [Media Players](https://www.home-assistant.io/integrations/media_player/) for your cameras in `configuration.yaml`:
+3. Create virtual [Media Players](https://www.home-assistant.io/integrations/media_player/) for your cameras in `configuration.yaml`:
 
 ```yaml
 media_player:
@@ -328,8 +327,9 @@ media_player:
   - platform: webrtc
     name: Tapo Camera
     stream: tapo
-    audio: pcma
 ```
+
+The `audio` option is optional and defaults to `auto`. You can specify an audio codec manually if automatic codec selection doesn't work with your camera.
 
 ## FAQ
 
