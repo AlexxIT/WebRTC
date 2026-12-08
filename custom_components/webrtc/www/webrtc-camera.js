@@ -423,7 +423,7 @@ class WebRTCCamera extends VideoRTC {
             const config = template.indexOf('${') < 0 ? this.config.ptz : JSON.parse(eval('`' + template + '`'));
             const [domain, service] = config.service.split('.', 2);
             const data = config['data_' + path];
-            this.hass.callService(domain, service, data);
+            this.hass.callService(domain, service, data).catch(console.warn);
         };
         const ptz = this.querySelector('.ptz');
         for (const [start, end] of [['touchstart', 'touchend'], ['mousedown', 'mouseup']]) {
@@ -641,7 +641,7 @@ class WebRTCCamera extends VideoRTC {
             }
             if (value.service !== undefined) {
                 const [domain, name] = value.service.split('.');
-                this.hass.callService(domain, name, value.service_data || {});
+                this.hass.callService(domain, name, value.service_data || {}).catch(console.warn);
             }
         });
 
