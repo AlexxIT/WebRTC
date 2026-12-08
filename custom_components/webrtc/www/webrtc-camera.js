@@ -119,6 +119,7 @@ class WebRTCCamera extends VideoRTC {
         this.media = stream.media || this.config.media;
 
         if (reload) {
+            this.onhass.forEach(fn => fn());
             this.ondisconnect();
             setTimeout(() => this.onconnect(), 100); // wait ws.close event
         }
@@ -652,7 +653,9 @@ class WebRTCCamera extends VideoRTC {
         card.insertAdjacentElement('beforebegin', style);
 
         this.renderTemplate('style', () => {
-            style.innerText = this.config.style;
+            if (style.textContent !== this.config.style) {
+                style.textContent = this.config.style;
+            }
         });
     }
 
@@ -665,7 +668,8 @@ class WebRTCCamera extends VideoRTC {
             const render = () => {
                 try {
                     const states = this.hass ? this.hass.states : undefined;
-                    this.config[name] = JSON.parse(eval('`' + template + '`'));
+                    const value = eval('`' + template + '`');
+                    this.config[name] = typeof config === 'string' ? value : JSON.parse(value);
                     renderHTML();
                 } catch (e) {
                     console.debug(e);
