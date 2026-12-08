@@ -75,10 +75,13 @@ class WebRTCCamera extends VideoRTC {
     }
 
     set hass(hass) {
+        const hadHass = !!this._hass;
         this._hass = hass;
         this.onhass.forEach(fn => fn());
-        // if card in vertical stack - `hass` property assign after `onconnect`
-        // this.onconnect();
+
+        if (!hadHass && hass && this.video && this.isConnected) {
+            this.onconnect();
+        }
     }
 
     get hass() {
