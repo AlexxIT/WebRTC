@@ -26,7 +26,7 @@ _LOGGER = logging.getLogger(__name__)
 
 DOMAIN = "webrtc"
 
-BINARY_VERSION = "1.9.12"
+BINARY_VERSION = "1.10.0"
 
 SYSTEM = {
     "Windows": {"AMD64": "go2rtc_win64.zip", "ARM64": "go2rtc_win_arm64.zip"},
@@ -46,7 +46,7 @@ SYSTEM = {
 DEFAULT_URL = "http://localhost:1984/"
 
 BINARY_NAME = re.compile(
-    r"^(go2rtc-\d\.\d\.\d+|go2rtc_v0\.1-rc\.[5-9]|rtsp2webrtc_v[1-5])(\.exe)?$"
+    r"^(go2rtc-\d\.\d+\.\d+|go2rtc_v0\.1-rc\.[5-9]|rtsp2webrtc_v[1-5])(\.exe)?$"
 )
 
 
