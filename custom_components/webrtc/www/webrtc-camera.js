@@ -90,7 +90,9 @@ class WebRTCCamera extends VideoRTC {
         this.onhass = [];
 
         if (this.video) {
+            this.stopLiveIndicator();
             this.ondisconnect();
+            this.render();
             this.onconnect();
             this.startLiveIndicator();
         }
@@ -176,12 +178,30 @@ class WebRTCCamera extends VideoRTC {
 
     oninit() {
         super.oninit();
+        this.render();
+    }
+
+    render() {
+        if (this.digitalPTZ) this.digitalPTZ.destroy();
+        this.digitalPTZ = null;
+        if (this.uiListeners) this.uiListeners.forEach(off => off());
+        this.uiListeners = [];
+        this.liveBadge = null;
+        this.video.controls = true;
+        this.video.style.pointerEvents = '';
+        this.video.removeAttribute('poster');
+
         this.renderMain();
         this.renderDigitalPTZ();
         this.renderPTZ();
         this.renderCustomUI();
         this.renderShortcuts();
         this.renderStyle();
+    }
+
+    listenUI(target, type, listener) {
+        target.addEventListener(type, listener);
+        this.uiListeners.push(() => target.removeEventListener(type, listener));
     }
 
     onconnect() {
@@ -277,7 +297,7 @@ class WebRTCCamera extends VideoRTC {
     }
 
     renderMain() {
-        const shadow = this.attachShadow({mode: 'open'});
+        const shadow = this.shadowRoot || this.attachShadow({mode: 'open'});
         shadow.innerHTML = `
         <style>
             ha-card {
@@ -359,7 +379,7 @@ class WebRTCCamera extends VideoRTC {
             options.mouse_double_click_zoom = false;
             options.touch_tap_drag_zoom = false;
         }
-        new DigitalPTZ(
+        this.digitalPTZ = new DigitalPTZ(
             this.querySelector('.player'),
             this.querySelector('.player .ptz-transform'),
             this.video,
@@ -652,12 +672,13 @@ class WebRTCCamera extends VideoRTC {
         const video = this.video;
 
         const fullscreen = this.querySelector('.fullscreen');
+        let requestFullscreen = () => this.requestFullscreen();
         if (this.requestFullscreen) {
-            this.addEventListener('fullscreenchange', () => {
+            this.listenUI(this, 'fullscreenchange', () => {
                 fullscreen.icon = document.fullscreenElement ? 'mdi:fullscreen-exit' : 'mdi:fullscreen';
             });
         } else if (video.webkitEnterFullscreen) {
-            this.requestFullscreen = () => new Promise((resolve, reject) => {
+            requestFullscreen = () => new Promise((resolve, reject) => {
                 try {
                     video.webkitEnterFullscreen();
                     resolve();
@@ -665,7 +686,7 @@ class WebRTCCamera extends VideoRTC {
                     reject(e);
                 }
             });
-            video.addEventListener('webkitendfullscreen', () => {
+            this.listenUI(video, 'webkitendfullscreen', () => {
                 setTimeout(() => this.play(), 1000); // fix bug in iOS
             });
         } else {
@@ -675,11 +696,11 @@ class WebRTCCamera extends VideoRTC {
         const pip = this.querySelector('.pictureinpicture');
         // Android WebView (the HA app) has the method but refuses it; pictureInPictureEnabled tells the truth
         if (video.requestPictureInPicture && document.pictureInPictureEnabled) {
-            video.addEventListener('enterpictureinpicture', () => {
+            this.listenUI(video, 'enterpictureinpicture', () => {
                 pip.icon = 'mdi:rectangle';
                 this.background = true;
             });
-            video.addEventListener('leavepictureinpicture', () => {
+            this.listenUI(video, 'leavepictureinpicture', () => {
                 pip.icon = 'mdi:picture-in-picture-bottom-right';
                 this.background = this.config.background;
                 this.play();
@@ -716,7 +737,7 @@ class WebRTCCamera extends VideoRTC {
             } else if (icon === 'mdi:volume-high') {
                 video.muted = true;
             } else if (icon === 'mdi:fullscreen') {
-                this.requestFullscreen().catch(console.warn);
+                requestFullscreen().catch(console.warn);
             } else if (icon === 'mdi:fullscreen-exit') {
                 document.exitFullscreen().catch(console.warn);
             } else if (icon === 'mdi:floppy') {
@@ -729,26 +750,26 @@ class WebRTCCamera extends VideoRTC {
         });
 
         const spinner = this.querySelector('.spinner');
-        video.addEventListener('waiting', () => {
+        this.listenUI(video, 'waiting', () => {
             spinner.style.display = 'block';
         });
-        video.addEventListener('playing', () => {
+        this.listenUI(video, 'playing', () => {
             spinner.style.display = 'none';
         });
 
         const play = this.querySelector('.play');
-        video.addEventListener('play', () => {
+        this.listenUI(video, 'play', () => {
             play.style.display = 'none';
         });
-        video.addEventListener('pause', () => {
+        this.listenUI(video, 'pause', () => {
             play.style.display = 'block';
         });
 
         const volume = this.querySelector('.volume');
-        video.addEventListener('loadeddata', () => {
+        this.listenUI(video, 'loadeddata', () => {
             volume.style.display = this.hasAudio ? 'block' : 'none';
         });
-        video.addEventListener('volumechange', () => {
+        this.listenUI(video, 'volumechange', () => {
             volume.icon = video.muted ? 'mdi:volume-mute' : 'mdi:volume-high';
         });
 
