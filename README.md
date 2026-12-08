@@ -124,15 +124,18 @@ type: 'custom:webrtc-camera'
 streams:
   - url: go2rtc_stream_hd
     name: HD      # name is optional
+    icon: mdi:video  # icon is optional (ui: true)
     mode: webrtc  # mode is optional
     media: video  # media is optional
   - url: go2rtc_stream_sd
     name: SD
+    icon: mdi:video-outline
     mode: mse
     media: audio
 ```
 
-**PS.** You can change the active stream by clicking on the `mode` label. Or by clicking on the stream `name` with enabled `ui: true`.
+**PS.** You can change the active stream by clicking on the `mode` label. Or by clicking on the stream name or icon with enabled `ui: true`.
+Use `style: '.stream-name {display: none}'` to show only stream icons (set an `icon` for each stream).
 
 **Full**
 

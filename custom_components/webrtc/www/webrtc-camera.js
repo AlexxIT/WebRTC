@@ -30,6 +30,7 @@ class WebRTCCamera extends VideoRTC {
          *
          *     streams: Array<{
          *         name: string,
+         *         icon: string,
          *         url: string,
          *         entity: string,
          *         mode: string,
@@ -127,6 +128,7 @@ class WebRTCCamera extends VideoRTC {
         this.config.entity = stream.entity;
         this.mode = stream.mode || this.config.mode;
         this.media = stream.media || this.config.media;
+        this.updateStreamUI();
 
         if (reload) {
             this.onhass.forEach(fn => fn());
@@ -217,6 +219,20 @@ class WebRTCCamera extends VideoRTC {
         if (this.pcState !== WebSocket.CLOSED) {
             this.setStatus('RTC', this.config.title || '');
         }
+    }
+
+    updateStreamUI() {
+        if (!this.shadowRoot) return;
+
+        const stream = this.querySelector('.stream');
+        if (!stream) return;
+
+        const icon = this.config.streams[this.streamID].icon;
+        const el = stream.querySelector('.stream-icon');
+        el.setAttribute('icon', icon || '');
+        el.hidden = !icon;
+        stream.querySelector('.stream-name').textContent = this.streamName;
+        stream.style.display = this.config.streams.length > 1 ? (icon ? 'inline-flex' : 'block') : 'none';
     }
 
     renderMain() {
@@ -536,13 +552,20 @@ class WebRTCCamera extends VideoRTC {
                     display: none;
                 }
                 .stream {
-                    padding-top: 2px;
                     margin-left: 2px;
                     font-weight: 400;
                     font-size: 20px;
                     color: white;
                     display: none;
                     cursor: pointer;
+                    align-items: center;
+                    line-height: 1;
+                }
+                .stream-icon {
+                    margin-right: 2px;
+                }
+                .stream-icon[hidden] {
+                    display: none;
                 }
             </style>
         `);
@@ -553,7 +576,10 @@ class WebRTCCamera extends VideoRTC {
                     <ha-icon class="fullscreen" icon="mdi:fullscreen"></ha-icon>
                     <ha-icon class="screenshot" icon="mdi:floppy"></ha-icon>
                     <ha-icon class="pictureinpicture" icon="mdi:picture-in-picture-bottom-right"></ha-icon>
-                    <span class="stream">${this.streamName}</span>
+                    <span class="stream">
+                        <ha-icon class="stream-icon" hidden></ha-icon>
+                        <span class="stream-name"></span>
+                    </span>
                     <span class="space"></span>
                     <ha-icon class="play" icon="mdi:play"></ha-icon>
                     <ha-icon class="volume" icon="mdi:volume-high"></ha-icon>
@@ -600,8 +626,13 @@ class WebRTCCamera extends VideoRTC {
             pip.style.display = 'none';
         }
 
+        const stream = this.querySelector('.stream');
         const ui = this.querySelector('.ui');
         ui.addEventListener('click', ev => {
+            if (stream.contains(ev.target)) {
+                this.nextStream(true);
+                return;
+            }
             const icon = ev.target.icon;
             if (icon === 'mdi:play') {
                 this.play();
@@ -619,9 +650,6 @@ class WebRTCCamera extends VideoRTC {
                 video.requestPictureInPicture().catch(console.warn);
             } else if (icon === 'mdi:rectangle') {
                 document.exitPictureInPicture().catch(console.warn);
-            } else if (ev.target.className === 'stream') {
-                this.nextStream(true);
-                ev.target.innerText = this.streamName;
             }
         });
 
@@ -649,8 +677,7 @@ class WebRTCCamera extends VideoRTC {
             volume.icon = video.muted ? 'mdi:volume-mute' : 'mdi:volume-high';
         });
 
-        const stream = this.querySelector('.stream');
-        stream.style.display = this.config.streams.length > 1 ? 'block' : 'none';
+        this.updateStreamUI();
     }
 
     renderShortcuts() {
