@@ -550,27 +550,47 @@ class WebRTCCamera extends VideoRTC {
                     position: absolute;
                     left: 5px;
                     right: 5px;
-                    bottom: 5px;
+                    bottom: 2px;
                     display: flex;
                     align-items: center;
                 }
+                .controls > ha-icon, .controls > .stream {
+                    padding: 6px 6px;
+                    border-radius: 18px;
+                    -webkit-tap-highlight-color: transparent;
+                }
+                .controls > ha-icon:active, .controls > .stream:active {
+                    background-color: rgba(255, 255, 255, 0.25);
+                }
+                .controls > ha-icon {
+                    flex: none;
+                    line-height: 0;
+                }
                 .space {
-                    width: 100%;
+                    flex: 1;
                 }
                 .volume {
                     display: none;
                 }
                 .stream {
-                    margin-left: 2px;
+                    min-width: 0;
                     font-weight: 400;
                     font-size: 20px;
                     color: white;
                     display: none;
                     cursor: pointer;
                     align-items: center;
-                    line-height: 1;
+                    line-height: 24px;
+                }
+                .stream-name {
+                    min-width: 0;
+                    display: block;
+                    white-space: nowrap;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
                 }
                 .stream-icon {
+                    flex: none;
                     margin-right: 2px;
                 }
                 .stream-icon[hidden] {
@@ -636,13 +656,21 @@ class WebRTCCamera extends VideoRTC {
         }
 
         const stream = this.querySelector('.stream');
-        const ui = this.querySelector('.ui');
-        ui.addEventListener('click', ev => {
-            if (stream.contains(ev.target)) {
+        const controls = this.querySelector('.controls');
+        controls.addEventListener('click', ev => {
+            const isStream = stream.contains(ev.target);
+            const icon = ev.target.icon;
+            if (isStream || icon) {
+                ev.target.dispatchEvent(new CustomEvent('haptic', {
+                    detail: 'selection',
+                    bubbles: true,
+                    composed: true,
+                }));
+            }
+            if (isStream) {
                 this.nextStream(true);
                 return;
             }
-            const icon = ev.target.icon;
             if (icon === 'mdi:play') {
                 this.play();
             } else if (icon === 'mdi:volume-mute') {
