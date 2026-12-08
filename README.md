@@ -83,6 +83,8 @@ Component **doesn't create devices and entities**. It creates only two services 
 
 ## Custom card
 
+**Access permissions:** Non-admin users can view camera entities and camera/image posters only if they have read permission for the corresponding entity in Home Assistant. Raw sources (`url`, including go2rtc stream names), custom `server` addresses and server-side templates require administrator access. The `webrtc.create_link` and `webrtc.dash_cast` services also require administrator access when called with a user context. Existing public embed links retain their expiration and open limits.
+
 As a `url` you can use:
 - any protocol supported by go2rtc (`rtsp`, `rtmp`, `http`, `onvif`, `dvrip`, `homekit`, `roborock`, etc.)
 - stream `name` from the go2rtc config

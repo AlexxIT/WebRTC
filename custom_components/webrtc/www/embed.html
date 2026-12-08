@@ -34,10 +34,8 @@
     const card = document.createElement('webrtc-camera');
     card.setConfig(config);
     card.hass = {
-        callWS: () => new Promise(resolve => {
-            resolve('');
-        }),
-        hassUrl: () => location.origin + '/api/webrtc/ws?embed=1'
+        callWS: ({path}) => Promise.resolve({path: path + '&embed=1'}),
+        hassUrl: path => location.origin + path,
     };
 
     document.body.appendChild(card);

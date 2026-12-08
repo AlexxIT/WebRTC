@@ -193,34 +193,43 @@ class WebRTCCamera extends VideoRTC {
 
         this.setStatus('Loading..');
 
-        this.hass.callWS({
-            type: 'auth/sign_path', path: '/api/webrtc/ws'
-        }).then(data => {
-            if (this.config.poster && !this.config.poster_remote) {
-                this.video.poster = this.hass.hassUrl(data.path) + '&poster=' + encodeURIComponent(this.config.poster);
+        const signPath = params => this.hass.callWS({
+            type: 'auth/sign_path',
+            path: '/api/webrtc/ws?' + new URLSearchParams(params),
+        }).then(data => this.hass.hassUrl(data.path));
+
+        const connect = async () => {
+            const {poster, poster_remote, entity, url, server} = this.config;
+
+            if (poster && !poster_remote) {
+                this.video.poster = await signPath({poster});
             }
 
-            this.wsURL = 'ws' + this.hass.hassUrl(data.path).substring(4);
-
-            if (this.config.entity) {
-                this.wsURL += '&entity=' + this.config.entity;
-            } else if (this.config.url) {
-                this.wsURL += '&url=' + encodeURIComponent(this.config.url);
+            const params = {};
+            if (entity) {
+                params.entity = entity;
+            } else if (url) {
+                params.url = url;
             } else {
                 this.setStatus('IMG');
                 return;
             }
 
-            if (this.config.server) {
-                this.wsURL += '&server=' + encodeURIComponent(this.config.server);
+            if (server) {
+                params.server = server;
             }
+
+            const path = await signPath(params);
+            this.wsURL = 'ws' + path.substring(4);
 
             if (super.onconnect()) {
                 this.setStatus('Loading...');
             } else {
                 this.setStatus('error', 'unable to connect');
             }
-        }).catch(er => {
+        };
+
+        connect().catch(er => {
             this.setStatus('error', er);
         });
     }

@@ -8,15 +8,18 @@ from urllib.parse import urlencode, urljoin
 import voluptuous as vol
 from aiohttp import web
 from aiohttp.web_exceptions import HTTPForbidden, HTTPGone, HTTPNotFound
+from homeassistant.auth.permissions.const import POLICY_READ
 from homeassistant.components.binary_sensor import HomeAssistant  # fix tests
 from homeassistant.components.camera import async_get_stream_source, async_get_image
 from homeassistant.components.http import HomeAssistantView
+from homeassistant.components.http.const import KEY_HASS_USER
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import ATTR_ENTITY_ID, CONF_URL, EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import ServiceCall
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.network import get_url
+from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.helpers.template import Template
 
 from . import utils
@@ -110,8 +113,12 @@ async def async_setup(hass: HomeAssistant, config: dict):
             call.data.get("force", False),
         )
 
-    hass.services.async_register(DOMAIN, "create_link", create_link, CREATE_LINK_SCHEMA)
-    hass.services.async_register(DOMAIN, "dash_cast", dash_cast, DASH_CAST_SCHEMA)
+    async_register_admin_service(
+        hass, DOMAIN, "create_link", create_link, CREATE_LINK_SCHEMA
+    )
+    async_register_admin_service(
+        hass, DOMAIN, "dash_cast", dash_cast, DASH_CAST_SCHEMA
+    )
 
     return True
 
@@ -221,6 +228,46 @@ async def ws_poster(hass: HomeAssistant, params: dict) -> web.Response:
         return web.Response(body=body, content_type=r.content_type)
 
 
+def check_request_permissions(request: web.Request):
+    """Use HA authentication and authorize the requested source."""
+    user = request.get(KEY_HASS_USER)
+    if user is None or not user.is_active:
+        raise HTTPForbidden()
+
+    params = request.query
+    # Older HA versions canonicalize signed parameters into a dict.
+    # Reject duplicates to avoid ambiguous interpretation of signed values.
+    if len(params) != len(set(params)):
+        raise HTTPForbidden()
+
+    if user.is_admin:
+        return
+
+    # Arbitrary go2rtc sources and servers cannot be mapped to HA permissions.
+    if "url" in params or "server" in params:
+        raise HTTPForbidden()
+
+    if "poster" in params:
+        entity_id = params["poster"]
+        domains = ("camera.", "image.")
+    else:
+        entity_id = params.get("entity", "")
+        domains = ("camera.",)
+
+    if not entity_id.startswith(domains):
+        raise HTTPForbidden()
+
+    # Only literal, canonical entity IDs; never render user-provided templates.
+    try:
+        if cv.entity_id(entity_id) != entity_id:
+            raise HTTPForbidden()
+    except vol.Invalid:
+        raise HTTPForbidden() from None
+
+    if not user.permissions.check_entity(entity_id, POLICY_READ):
+        raise HTTPForbidden()
+
+
 class WebSocketView(HomeAssistantView):
     url = "/api/webrtc/ws"
     name = "api:webrtc:ws"
@@ -247,10 +294,10 @@ class WebSocketView(HomeAssistantView):
 
             params = link
 
-        # fix for https://github.com/AlexxIT/WebRTC/pull/320
-        elif not utils.validate_signed_request(request):
-            # avoid HA IP bans on expired signatures
-            raise HTTPForbidden()
+        else:
+            # Keep requires_auth=False for embed links and to avoid HA IP bans
+            # on expired signatures. HA middleware still authenticates requests.
+            check_request_permissions(request)
 
         hass = request.app["hass"]
 

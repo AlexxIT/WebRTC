@@ -12,11 +12,8 @@ from typing import Optional
 from urllib.parse import urljoin
 
 import aiohttp
-import jwt
 import requests
-from aiohttp import web
 from homeassistant.components.frontend import add_extra_js_url
-from homeassistant.components.http.auth import DATA_SIGN_SECRET, SIGN_QUERY_PARAM
 from homeassistant.components.lovelace.resources import ResourceStorageCollection
 from homeassistant.const import MAJOR_VERSION, MINOR_VERSION
 from homeassistant.core import HomeAssistant
@@ -199,17 +196,6 @@ def dash_cast(hass: HomeAssistant, entities: list, url: str, force: bool):
 
     except Exception as e:
         _LOGGER.error(f"Can't DashCast to {entities}", exc_info=e)
-
-
-def validate_signed_request(request: web.Request) -> bool:
-    try:
-        hass = request.app["hass"]
-        secret = hass.data.get(DATA_SIGN_SECRET)
-        signature = request.query.get(SIGN_QUERY_PARAM)
-        claims = jwt.decode(signature, secret, algorithms=["HS256"])
-        return claims["path"] == request.path
-    except Exception:
-        return False
 
 
 async def check_go2rtc(hass: HomeAssistant, url: str = DEFAULT_URL) -> Optional[str]:
