@@ -278,13 +278,18 @@ class WebSocketView(HomeAssistantView):
                 },
             ) as ws_client:
                 # Proxy requests
-                await asyncio.wait(
-                    [
-                        asyncio.create_task(utils.websocket_forward(ws_server, ws_client)),
-                        asyncio.create_task(utils.websocket_forward(ws_client, ws_server)),
-                    ],
-                    return_when=asyncio.FIRST_COMPLETED,
-                )
+                tasks = [
+                    asyncio.create_task(utils.websocket_forward(ws_server, ws_client)),
+                    asyncio.create_task(utils.websocket_forward(ws_client, ws_server)),
+                ]
+                try:
+                    await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+                finally:
+                    # Ensure WebSocket proxy task cleanup
+                    for task in tasks:
+                        if not task.done():
+                            task.cancel()
+                    await asyncio.gather(*tasks, return_exceptions=True)
 
         except Exception as e:
             await ws_server.send_json({"type": "error", "value": str(e)})
