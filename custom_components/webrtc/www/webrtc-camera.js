@@ -15,9 +15,16 @@ class WebRTCCamera extends VideoRTC {
             throw new Error('`streams` must be a non-empty array');
         }
 
+        if (config.ice_servers !== undefined && !Array.isArray(config.ice_servers)) {
+            throw new Error('`ice_servers` must be an array');
+        }
+
         const configJSON = JSON.stringify(config);
         if (this.configJSON === configJSON) return;
         this.configJSON = configJSON;
+
+        this.defaultIceServers = this.defaultIceServers || this.pcConfig.iceServers;
+        this.pcConfig.iceServers = config.ice_servers || this.defaultIceServers;
 
         // Reset background on config updates, but keep playback active in PiP.
         this.background = !!config.background || !!(this.video && document.pictureInPictureElement === this.video);
@@ -31,6 +38,7 @@ class WebRTCCamera extends VideoRTC {
          *     entity: string,
          *     mode: string,
          *     media: string,
+         *     ice_servers: RTCIceServer[],
          *
          *     streams: Array<{
          *         name: string,
@@ -361,7 +369,7 @@ class WebRTCCamera extends VideoRTC {
         // without a poster, Android WebView draws its grey play-button placeholder whenever the video has
         // no frame (before the first one and while switching MSE -> WebRTC). A transparent image hides it;
         // 300x150 is the default size of an empty video, so the layout while loading stays the same
-        if (!this.config.poster) this.video.poster = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='150'/%3E";
+        if (!this.config.poster) this.video.poster = 'data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'300\' height=\'150\'/%3E';
     }
 
     get hasTapAction() {
@@ -567,7 +575,9 @@ class WebRTCCamera extends VideoRTC {
             const player = this.querySelector('.player');
             let down;
             const moved = ev => Math.hypot(ev.clientX - down.clientX, ev.clientY - down.clientY) > 10;
-            const cancel = () => { down = null; };
+            const cancel = () => {
+                down = null;
+            };
 
             player.addEventListener('pointerdown', ev => {
                 down = ev.isPrimary && ev.button === 0 ? ev : null;
@@ -895,7 +905,11 @@ class WebRTCCamera extends VideoRTC {
                             jitter = r.jitterBufferDelay / r.jitterBufferEmittedCount;
                         }
                     });
-                }).catch(() => { if (pc === statsPC) jitter = null; }).then(() => { pending = false; });
+                }).catch(() => {
+                    if (pc === statsPC) jitter = null;
+                }).then(() => {
+                    pending = false;
+                });
             }
             const ranges = video.buffered;
             const buffer = pc ? jitter : !snapshot && ranges.length ?

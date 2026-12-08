@@ -145,6 +145,7 @@ Specify `url`, `entity` or a non-empty `streams` list. When `streams` is specifi
 | `streams` | - | Non-empty list of selectable sources; see [Multiple streams](#multiple-streams) |
 | `mode` | `webrtc,mse,hls,mjpeg` | Comma-separated playback modes |
 | `media` | `video,audio` | Comma-separated media types: `video`, `audio`, `microphone` (WebRTC only) |
+| `ice_servers` | Cloudflare and Google STUN | Browser-side ICE servers (WebRTC only); list of `RTCIceServer` objects |
 | `server` | - | go2rtc HTTP API base URL; overrides the integration's server for stream WebSocket connections (administrators only) |
 | `ui` | `false` | Custom video controls instead of native browser controls |
 | `live_indicator` | `false` | Video activity and estimated player buffer delay |
@@ -172,6 +173,20 @@ Supported playback modes: `webrtc`, `webrtc/tcp`, `mse`, `hls`, `mp4`, `mjpeg`. 
 - a Jinja2 template rendering a camera or image entity ID or go2rtc stream name (administrators only)
 
 The `server` override applies to stream WebSocket connections. Stream-name posters and proxied HLS requests use the integration's configured server.
+
+Use `ice_servers` to configure the browser's STUN/TURN servers independently of go2rtc. The list replaces the default STUN servers; omit the option to use the defaults, or set `ice_servers: []` to use no ICE servers. The option applies to all streams in the card.
+
+```yaml
+type: custom:webrtc-camera
+entity: camera.front_door
+ice_servers:
+  - urls: stun:stun.l.google.com:19302
+  - urls: turn:turn.example.org:3478?transport=udp
+    username: rtc
+    credential: password
+```
+
+TURN credentials in card configuration are visible to users who can access that configuration.
 
 The live indicator shows `LIVE` when recent video frames have been detected and `NOT LIVE` otherwise. Its time value represents the estimated player buffer delay when available, or the time since the last detected frame. It is not the end-to-end camera latency.
 
