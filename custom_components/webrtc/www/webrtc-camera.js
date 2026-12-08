@@ -691,7 +691,9 @@ class WebRTCCamera extends VideoRTC {
     }
 }
 
-customElements.define('webrtc-camera', WebRTCCamera);
+if (!customElements.get('webrtc-camera')) {
+    customElements.define('webrtc-camera', WebRTCCamera);
+}
 
 const card = {
     type: 'webrtc-camera',
@@ -700,6 +702,7 @@ const card = {
     description: 'WebRTC camera allows you to view the stream of almost any camera without delay',
 };
 // Apple iOS 12 doesn't support `||=`
-if (window.customCards) window.customCards.push(card);
-else window.customCards = [card];
-
+if (!window.customCards) window.customCards = [];
+if (!window.customCards.some(item => item.type === card.type)) {
+    window.customCards.push(card);
+}

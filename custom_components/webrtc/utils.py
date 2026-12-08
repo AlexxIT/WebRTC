@@ -137,14 +137,23 @@ async def init_resource(hass: HomeAssistant, url: str, ver: str) -> bool:
 
     url2 = f"{url}?v={ver}"
 
-    for item in resources.async_items():
-        if not item.get("url", "").startswith(url):
-            continue
+    items = [
+        item
+        for item in resources.async_items()
+        if item.get("url", "").split("?", 1)[0].split("#", 1)[0] == url
+    ]
+    if len(items) > 1:
+        _LOGGER.warning(
+            "Found %s Lovelace resources for %s; remove duplicates", len(items), url
+        )
 
-        # no need to update
-        if item["url"].endswith(ver):
+    # Prefer an already correct resource regardless of its position.
+    for item in items:
+        if item["url"] == url2 and item.get("type") == "module":
             return False
 
+    if items:
+        item = items[0]
         _LOGGER.debug(f"Update lovelace resource to: {url2}")
 
         if isinstance(resources, ResourceStorageCollection):
@@ -154,6 +163,7 @@ async def init_resource(hass: HomeAssistant, url: str, ver: str) -> bool:
         else:
             # not the best solution, but what else can we do
             item["url"] = url2
+            item["type"] = "module"
 
         return True
 
