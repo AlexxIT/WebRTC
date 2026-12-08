@@ -361,7 +361,10 @@ class WebRTCCamera extends VideoRTC {
         this.querySelector('.ptz-transform').appendChild(this.video);
 
         const mode = this.querySelector('.mode');
-        mode.addEventListener('click', () => this.nextStream(true));
+        mode.addEventListener('click', () => {
+            this.haptic();
+            this.nextStream(true);
+        });
 
         const stream = this.config.streams[this.streamID];
         this.video.muted = stream.muted !== undefined ? stream.muted : !!this.config.muted;
@@ -531,6 +534,7 @@ class WebRTCCamera extends VideoRTC {
             ptz.addEventListener(start, startEvt => {
                 const {className} = startEvt.target;
                 startEvt.preventDefault();
+                if (startEvt.target.icon) this.haptic();
                 handle('start_' + className);
                 window.addEventListener(end, endEvt => {
                     endEvt.preventDefault();
@@ -725,13 +729,7 @@ class WebRTCCamera extends VideoRTC {
         controls.addEventListener('click', ev => {
             const isStream = stream.contains(ev.target);
             const icon = ev.target.icon;
-            if (isStream || icon) {
-                ev.target.dispatchEvent(new CustomEvent('haptic', {
-                    detail: 'selection',
-                    bubbles: true,
-                    composed: true,
-                }));
-            }
+            if (isStream || icon) this.haptic();
             if (isStream) {
                 this.nextStream(true);
                 const value = this.config.streams[this.streamID];
@@ -787,6 +785,14 @@ class WebRTCCamera extends VideoRTC {
         this.updateStreamUI();
     }
 
+    haptic() {
+        this.dispatchEvent(new CustomEvent('haptic', {
+            detail: 'selection',
+            bubbles: true,
+            composed: true,
+        }));
+    }
+
     renderShortcuts() {
         if (!this.config.shortcuts) return;
 
@@ -806,6 +812,7 @@ class WebRTCCamera extends VideoRTC {
         shortcuts.addEventListener('click', ev => {
             const value = this.config.shortcuts[ev.target.dataset.index];
             if (!value) return;
+            if (value.more_info !== undefined || value.service !== undefined) this.haptic();
             if (value.more_info !== undefined) {
                 const event = new Event('hass-more-info', {
                     bubbles: true,
