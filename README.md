@@ -383,7 +383,7 @@ type: custom:webrtc-camera
 url: "{{ states('input_select.camera_stream') }}"
 ```
 
-For JavaScript templates in `shortcuts` and `style`, use `states` to access Home Assistant entity states:
+For JavaScript templates in `shortcuts`, `style` and `ptz`, use `states` to access Home Assistant entity states:
 
 ```yaml
 shortcuts:

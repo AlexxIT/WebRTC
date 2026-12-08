@@ -512,6 +512,7 @@ class WebRTCCamera extends VideoRTC {
         const template = JSON.stringify(this.config.ptz);
         const handle = path => {
             if (!this.config.ptz['data_' + path]) return;
+            const states = this.hass ? this.hass.states : undefined;
             const config = template.indexOf('${') < 0 ? this.config.ptz : JSON.parse(eval('`' + template + '`'));
             const [domain, service] = config.service.split('.', 2);
             const data = config['data_' + path];
