@@ -90,8 +90,8 @@ class WebRTCPlayer(MediaPlayerEntity):
                 resp = await r.json(content_type=None)
             playing = any("type" in p for p in resp["producers"])
             self._attr_state = STATE_PLAYING if playing else STATE_IDLE
-        except:
-            pass
+        except Exception:
+            self._attr_available = False
 
     async def async_browse_media(
         self, media_content_type: str = None, media_content_id: str = None
