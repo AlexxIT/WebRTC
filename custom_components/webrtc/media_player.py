@@ -63,31 +63,31 @@ class WebRTCPlayer(MediaPlayerEntity):
         if not media_type.startswith("#"):
             media_type = "#input=file"
 
-        r = await async_get_clientsession(self.hass).post(
+        async with async_get_clientsession(self.hass).post(
             utils.api_streams(self.hass),
             params={
                 "dst": self.unique_id,
                 "src": f"ffmpeg:{media_id}#audio={self.audio}{media_type}",
             },
             timeout=9,
-        )
-        assert r.ok
+        ) as r:
+            assert r.ok
 
     async def async_media_stop(self) -> None:
-        r = await async_get_clientsession(self.hass).post(
+        async with async_get_clientsession(self.hass).post(
             utils.api_streams(self.hass),
             params={"dst": self.unique_id, "src": ""},
             timeout=3,
-        )
-        assert r.ok
+        ) as r:
+            assert r.ok
 
     async def async_update(self):
         try:
-            r = await async_get_clientsession(self.hass).get(
+            async with async_get_clientsession(self.hass).get(
                 utils.api_streams(self.hass), params={"src": self.unique_id}, timeout=9
-            )
-            self._attr_available = r.ok
-            resp = await r.json(content_type=None)
+            ) as r:
+                self._attr_available = r.ok
+                resp = await r.json(content_type=None)
             playing = any("type" in p for p in resp["producers"])
             self._attr_state = STATE_PLAYING if playing else STATE_IDLE
         except:

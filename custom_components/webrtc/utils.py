@@ -212,8 +212,8 @@ def validate_signed_request(request: web.Request) -> bool:
 async def check_go2rtc(hass: HomeAssistant, url: str = DEFAULT_URL) -> Optional[str]:
     session = async_get_clientsession(hass)
     try:
-        r = await session.head(url, timeout=2, allow_redirects=False)
-        return url if r.status < 300 else None
+        async with session.head(url, timeout=2, allow_redirects=False) as r:
+            return url if r.status < 300 else None
     except Exception:
         return None
 
