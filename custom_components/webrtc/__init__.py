@@ -2,6 +2,7 @@ import asyncio
 import logging
 import time
 import uuid
+from hashlib import sha256
 from pathlib import Path
 from urllib.parse import urlencode, urljoin
 
@@ -59,14 +60,16 @@ HLS_SESSION = str(uuid.uuid4())
 
 
 async def async_setup(hass: HomeAssistant, config: dict):
-    # 1. Serve lovelace card
+    # 1. Serve lovelace card and embed page
     path = Path(__file__).parent / "www"
-    for name in ("video-rtc.js", "webrtc-camera.js", "digital-ptz.js"):
-        await utils.register_static_path(hass, "/webrtc/" + name, str(path / name))
+
+    content, version = await hass.async_add_executor_job(build_frontend, path)
+    register_content(
+        hass, "/webrtc/webrtc-camera.js", content, "application/javascript"
+    )
 
     # 2. Add card to resources
-    version = getattr(hass.data["integrations"][DOMAIN], "version", 0)
-    await utils.init_resource(hass, "/webrtc/webrtc-camera.js", str(version))
+    await utils.init_resource(hass, "/webrtc/webrtc-camera.js", version)
 
     # 3. Serve html page
     await utils.register_static_path(hass, "/webrtc/embed", str(path / "embed.html"))
@@ -116,9 +119,7 @@ async def async_setup(hass: HomeAssistant, config: dict):
     async_register_admin_service(
         hass, DOMAIN, "create_link", create_link, CREATE_LINK_SCHEMA
     )
-    async_register_admin_service(
-        hass, DOMAIN, "dash_cast", dash_cast, DASH_CAST_SCHEMA
-    )
+    async_register_admin_service(hass, DOMAIN, "dash_cast", dash_cast, DASH_CAST_SCHEMA)
 
     return True
 
@@ -371,3 +372,19 @@ class HLSView(HomeAssistantView):
 
             body = await r.read()
             return web.Response(body=body, content_type=r.content_type)
+
+
+def build_frontend(path: Path) -> tuple[bytes, str]:
+    content = b"\n".join(
+        (path / name).read_bytes()
+        for name in ("digital-ptz.js", "video-rtc.js", "webrtc-camera.js")
+    )
+    version = sha256(content).hexdigest()[:8]
+    return content, version
+
+
+def register_content(hass, url, body, content_type):
+    async def handler(request):
+        return web.Response(body=body, content_type=content_type)
+
+    hass.http.app.router.add_get(url, handler)

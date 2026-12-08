@@ -1,7 +1,4 @@
 /** Chrome 63+, Safari 11.1+ */
-import {VideoRTC} from './video-rtc.js?v=1.10.0';
-import {DigitalPTZ} from './digital-ptz.js?v=3.3.0';
-
 class WebRTCCamera extends VideoRTC {
     /**
      * Step 1. Called by the Hass, when config changed.
