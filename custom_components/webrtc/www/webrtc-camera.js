@@ -15,6 +15,10 @@ class WebRTCCamera extends VideoRTC {
             throw new Error('`streams` must be a non-empty array');
         }
 
+        const configJSON = JSON.stringify(config);
+        if (this.configJSON === configJSON) return;
+        this.configJSON = configJSON;
+
         // Reset background on config updates, but keep playback active in PiP.
         this.background = !!config.background || !!(this.video && document.pictureInPictureElement === this.video);
 
@@ -80,6 +84,11 @@ class WebRTCCamera extends VideoRTC {
         this.nextStream(false);
 
         this.onhass = [];
+
+        if (this.video) {
+            this.ondisconnect();
+            this.onconnect();
+        }
     }
 
     set hass(hass) {
