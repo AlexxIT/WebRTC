@@ -366,10 +366,17 @@ class WebRTCCamera extends VideoRTC {
         const stream = this.config.streams[this.streamID];
         this.video.muted = stream.muted !== undefined ? stream.muted : !!this.config.muted;
         if (this.config.poster_remote) this.video.poster = this.config.poster;
+
         // without a poster, Android WebView draws its grey play-button placeholder whenever the video has
         // no frame (before the first one and while switching MSE -> WebRTC). A transparent image hides it;
         // 300x150 is the default size of an empty video, so the layout while loading stays the same
-        if (!this.config.poster) this.video.poster = 'data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'300\' height=\'150\'/%3E';
+        if (!this.config.poster) this.video.poster = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAASwAAACWAQMAAABelSeRAAAABlBMVEUAAAD///+l2Z/dAAAAAXRSTlMAQObYZgAAAB1JREFUeNrtwQENAAAAwqD3T20ON6AAAAAAAODJABbaAAFmMAvYAAAAAElFTkSuQmCC';
+
+        // Fix bug with poster on some browsers
+        // https://github.com/AlexxIT/WebRTC/issues/985
+        this.listenUI(this.video, 'loadeddata', () => {
+            this.video.removeAttribute('poster');
+        });
     }
 
     get hasTapAction() {
