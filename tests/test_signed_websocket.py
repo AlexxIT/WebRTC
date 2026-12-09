@@ -1,5 +1,4 @@
 import asyncio
-from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, Mock
 
@@ -10,6 +9,8 @@ from homeassistant.auth import AuthManager
 from homeassistant.auth.const import GROUP_ID_READ_ONLY, GROUP_ID_USER
 from homeassistant.auth.models import Group, User
 from homeassistant.auth.permissions import PermissionLookup
+from homeassistant.components import websocket_api
+from homeassistant.components.auth import websocket_sign_path
 from homeassistant.components.http import auth, const as http_const
 
 from custom_components import webrtc
@@ -36,7 +37,7 @@ def test_signed_camera_websocket(monkeypatch, group_id, policy, allowed):
         # AuthManager's token lookup is async in older HA versions and sync
         # in newer ones. Mock(spec=...) preserves the installed API.
         manager = Mock(spec=AuthManager)
-        manager.async_get_refresh_token.return_value = token
+        manager.async_get_refresh_token.side_effect = {token.id: token}.get
         manager.async_create_system_user.return_value = SimpleNamespace(id="content")
         manager.async_create_refresh_token.return_value = SimpleNamespace(id="content-token")
         hass = SimpleNamespace(data={}, auth=manager, http=None)
@@ -68,10 +69,33 @@ def test_signed_camera_websocket(monkeypatch, group_id, policy, allowed):
         async with TestClient(TestServer(app)) as client:
             hass.data[webrtc.DOMAIN] = str(client.make_url("/"))
             monkeypatch.setattr(webrtc, "async_get_clientsession", lambda _: client.session)
-            path = auth.async_sign_path(
-                hass, f"/api/webrtc/ws?entity={entity}", timedelta(seconds=30),
-                refresh_token_id=token.id,
+
+            # Use the same HA command as the frontend. The connection context
+            # must supply the refresh token ID, not the content-user fallback.
+            websocket_api.async_register_command(hass, websocket_sign_path)
+            messages = []
+            kwargs = {}
+            # Avoid evaluating HA type annotations on Python 3.14.
+            if "remote" in websocket_api.ActiveConnection.__init__.__code__.co_varnames:
+                kwargs["remote"] = "127.0.0.1"
+            connection = websocket_api.ActiveConnection(
+                Mock(), hass, messages.append, user, token, **kwargs,
             )
+            try:
+                connection.async_handle({
+                    "id": 1,
+                    "type": "auth/sign_path",
+                    "path": f"/api/webrtc/ws?entity={entity}",
+                })
+                assert len(messages) == 1
+                result = messages[0]
+                assert result["id"] == 1
+                assert result["type"] == "result"
+                assert result["success"], result
+                path = result["result"]["path"]
+            finally:
+                connection.async_handle_close()
+
             if allowed:
                 async with client.ws_connect(path) as ws:
                     assert await ws.receive_json(timeout=5) == {
@@ -83,5 +107,9 @@ def test_signed_camera_websocket(monkeypatch, group_id, policy, allowed):
                     await client.ws_connect(path)
                 assert err.value.status == 403
                 get_source.assert_not_awaited()
+
+            # A 403 for a restricted user must not be caused by a signature
+            # issued for the wrong refresh token or an unknown user.
+            manager.async_get_refresh_token.assert_called_once_with(token.id)
 
     asyncio.run(run())
