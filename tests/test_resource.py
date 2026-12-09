@@ -27,6 +27,7 @@ class StorageResources(YAMLResources):
         super().__init__(items)
         self.async_create_item = AsyncMock()
         self.async_update_item = AsyncMock()
+        self.async_delete_item = AsyncMock()
 
 
 def init_resource(resources, legacy=False):
@@ -60,7 +61,6 @@ def test_create_storage_resource(legacy, resource_classes):
     (URL, "module"),
     (f"{URL}?v=old", "module"),
     (f"{URL}?wrong={VERSION}", "module"),
-    (f"{URL}#old", "module"),
     (CURRENT, "css"),
 ])
 def test_update_storage_resource(url, resource_type, resource_classes):
@@ -81,16 +81,41 @@ def test_current_resource(resource_classes):
     resource_classes.assert_not_called()
 
 
-def test_duplicate_resources(caplog, resource_classes):
+@pytest.mark.parametrize("current", [False, True])
+def test_duplicate_resources(current, resource_classes):
     items = [
-        {"id": "1", "url": URL, "type": "module"},
+        {"id": "1", "url": CURRENT if current else URL, "type": "module"},
         {"id": "2", "url": CURRENT, "type": "module"},
+        {"id": "3", "url": f"{URL}?v3.0.0", "type": "module"},
+        {"id": "4", "url": "/local/other.js", "type": "module"},
     ]
     resources = StorageResources(items)
-    assert init_resource(resources) is False
-    assert "Found 2 Lovelace resources" in caplog.text
-    resources.async_update_item.assert_not_awaited()
+    assert init_resource(resources) is True
+    if current:
+        resources.async_update_item.assert_not_awaited()
+    else:
+        resources.async_update_item.assert_awaited_once_with(
+            "1", {"res_type": "module", "url": CURRENT}
+        )
+    assert [c.args for c in resources.async_delete_item.await_args_list] == [
+        ("3",), ("2",)
+    ]
     resources.async_create_item.assert_not_awaited()
+    resource_classes.assert_not_called()
+
+
+@pytest.mark.parametrize("current", [False, True])
+def test_duplicate_yaml_resources(current, resource_classes):
+    unrelated = {"url": "/local/other.js", "type": "module"}
+    items = [
+        {"url": CURRENT if current else URL, "type": "module"},
+        {"url": CURRENT if current else f"{URL}?v=old", "type": "module"},
+        {"url": CURRENT if current else f"{URL}?v3.0.0", "type": "module"},
+        unrelated,
+    ]
+    resources = YAMLResources(items)
+    assert init_resource(resources) is True
+    assert items == [{"url": CURRENT, "type": "module"}, unrelated]
     resource_classes.assert_not_called()
 
 

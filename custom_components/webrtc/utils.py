@@ -122,56 +122,76 @@ async def register_static_path(hass: HomeAssistant, url_path: str, path: str):
 
 
 async def init_resource(hass: HomeAssistant, url: str, ver: str) -> bool:
-    """Add extra JS module for lovelace mode YAML and new lovelace resource
-    for mode GUI. It's better to add extra JS for all modes, because it has
-    random url to avoid problems with the cache. But chromecast don't support
-    extra JS urls and can't load custom card.
-    """
+    """Register or update a Lovelace resource and remove duplicates."""
+
+    # Support both legacy and modern Home Assistant versions.
     lovelace = hass.data["lovelace"]
-    resources: ResourceStorageCollection = (
-        lovelace.resources if hasattr(lovelace, "resources") else lovelace["resources"]
+    resources = (
+        lovelace.resources if hasattr(lovelace, "resources")
+        else lovelace["resources"]
     )
 
-    # force load storage
+    # Storage resources may not be loaded yet during integration setup.
     await resources.async_get_info()
 
+    # Changing the version forces browsers to load the updated frontend.
     url2 = f"{url}?v={ver}"
+    storage = isinstance(resources, ResourceStorageCollection)
+    all_items = resources.async_items()
 
-    items = [
-        item
-        for item in resources.async_items()
-        if item.get("url", "").split("?", 1)[0].split("#", 1)[0] == url
+    # Match the resource regardless of its previous version.
+    # Do not touch resources belonging to other integrations.
+    indices = [
+        i for i, item in enumerate(all_items)
+        if item["url"].split("?", 1)[0] == url
     ]
-    if len(items) > 1:
-        _LOGGER.warning(
-            "Found %s Lovelace resources for %s; remove duplicates", len(items), url
-        )
 
-    # Prefer an already correct resource regardless of its position.
-    for item in items:
-        if item["url"] == url2 and item.get("type") == "module":
-            return False
+    if indices:
+        # Keep the first resource to preserve its ID and loading order.
+        item = all_items[indices[0]]
+        changed = item["url"] != url2 or item["type"] != "module"
 
-    if items:
-        item = items[0]
-        _LOGGER.debug(f"Update lovelace resource to: {url2}")
+        # Update the existing resource instead of recreating it.
+        if changed:
+            _LOGGER.debug("Update Lovelace resource to: %s", url2)
 
-        if isinstance(resources, ResourceStorageCollection):
-            await resources.async_update_item(
-                item["id"], {"res_type": "module", "url": url2}
+            if storage:
+                await resources.async_update_item(
+                    item["id"], {"res_type": "module", "url": url2}
+                )
+            else:
+                item.update(url=url2, type="module")
+
+        # Duplicate resources may load an outdated cached version
+        # of the card before the current version is registered.
+        # Iterate backwards to preserve list indices during deletion.
+        for i in reversed(indices[1:]):
+            _LOGGER.debug(
+                "Remove duplicate Lovelace resource: %s",
+                all_items[i]["url"],
             )
-        else:
-            # not the best solution, but what else can we do
-            item["url"] = url2
-            item["type"] = "module"
 
-        return True
+            if storage:
+                await resources.async_delete_item(all_items[i]["id"])
+            else:
+                # YAML resources can only be modified in memory.
+                # Never rewrite the user's configuration files.
+                del all_items[i]
 
-    if isinstance(resources, ResourceStorageCollection):
-        _LOGGER.debug(f"Add new lovelace resource: {url2}")
-        await resources.async_create_item({"res_type": "module", "url": url2})
+        # Removing duplicates also counts as a resource change.
+        return changed or len(indices) > 1
+
+    # No existing resource was found.
+    if storage:
+        _LOGGER.debug("Add Lovelace resource: %s", url2)
+        await resources.async_create_item(
+            {"res_type": "module", "url": url2}
+        )
     else:
-        _LOGGER.debug(f"Add extra JS module: {url2}")
+        # YAML resources cannot be created through the storage API.
+        # Register an extra JS module instead. Chromecast requires
+        # an explicit Lovelace resource in the YAML configuration.
+        _LOGGER.debug("Add extra JS module: %s", url2)
         add_extra_js_url(hass, url2)
 
     return True
