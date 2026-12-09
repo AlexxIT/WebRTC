@@ -173,6 +173,12 @@ export class VideoRTC extends HTMLElement {
                 this.video.play().catch(er => {
                     console.warn(er);
                 });
+            } else if (er.name === 'AbortError' && this.isConnected && !document.hidden) {
+                setTimeout(() => {
+                    if (this.isConnected && !document.hidden && this.video && this.video.srcObject) {
+                        this.video.play().catch(e2 => console.warn(e2));
+                    }
+                }, 150);
             } else {
                 console.warn(er);
             }
@@ -204,6 +210,13 @@ export class VideoRTC extends HTMLElement {
             this.disconnectTID = 0;
         }
 
+        // Force clean reset if WebRTC/WebSocket froze while app was suspended in background
+        if (this.pc && (this.pc.connectionState === 'failed' || this.pc.connectionState === 'disconnected' || this.pc.connectionState === 'closed')) {
+            this.ondisconnect();
+        } else if (this.ws && this.pcState !== WebSocket.OPEN && (Date.now() - this.connectTS > 3000)) {
+            this.ondisconnect();
+        }
+
         // because video autopause on disconnected from DOM
         if (this.video) {
             const seek = this.video.seekable;
@@ -215,7 +228,9 @@ export class VideoRTC extends HTMLElement {
             this.oninit();
         }
 
-        this.onconnect();
+        if (!document.hidden) {
+            this.onconnect();
+        }
     }
 
     /**
@@ -489,24 +504,36 @@ export class VideoRTC extends HTMLElement {
                 const tracks = pc.getTransceivers()
                     .filter(tr => tr.currentDirection === 'recvonly') // skip inactive
                     .map(tr => tr.receiver.track);
+                const stream = new MediaStream(tracks);
+                if (!this.mode.includes('mse')) {
+                    this.onpcvideo({srcObject: stream});
+                    return;
+                }
                 /** @type {HTMLVideoElement} */
                 const video2 = document.createElement('video');
-                video2.addEventListener('loadeddata', () => {
+                video2.muted = true;
+                video2.playsInline = true;
+                video2.autoplay = true;
+                let done = false;
+                let fallbackTID = 0;
+                const finish = () => {
+                    if (done) return;
+                    done = true;
+                    clearTimeout(fallbackTID);
                     if (this.pc === pc) this.onpcvideo(video2);
                     else video2.srcObject = null;
-                }, {once: true});
-                video2.srcObject = new MediaStream(tracks);
+                };
+                fallbackTID = setTimeout(finish, 1000);
+                video2.addEventListener('loadeddata', finish, {once: true});
+                video2.srcObject = stream;
             } else if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') {
-                // release the microphone, a new one is requested on reconnect
-                pc.getSenders().forEach(sender => {
-                    if (sender.track) sender.track.stop();
-                });
-                pc.close(); // stop next events
-
-                this.pcState = WebSocket.CLOSED;
-                this.pc = null;
-
-                this.onconnect();
+                this.ondisconnect();
+                if (this.isConnected && !document.hidden && !this.reconnectTID) {
+                    this.reconnectTID = setTimeout(() => {
+                        this.reconnectTID = 0;
+                        this.onconnect();
+                    }, 500);
+                }
             }
         });
 

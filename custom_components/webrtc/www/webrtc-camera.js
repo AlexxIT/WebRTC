@@ -174,7 +174,25 @@ class WebRTCCamera extends VideoRTC {
         super.disconnectedCallback();
     }
 
+    scheduleRetry(delayMs = 2000) {
+        if (this._retryTID || !this.isConnected || document.hidden) return;
+        this._retryTID = setTimeout(() => {
+            this._retryTID = 0;
+            this.onconnect();
+        }, delayMs);
+    }
+
     ondisconnect() {
+        this._connGen = (this._connGen || 0) + 1;
+        if (this._retryTID) {
+            clearTimeout(this._retryTID);
+            this._retryTID = 0;
+        }
+        if (this._signTID) {
+            clearTimeout(this._signTID);
+            this._signTID = 0;
+        }
+        this._signing = false;
         const restart = !!this.liveMonitor;
         this.stopLiveIndicator();
         super.ondisconnect();
@@ -211,52 +229,80 @@ class WebRTCCamera extends VideoRTC {
 
     onconnect() {
         if (!this.config || !this.hass) return false;
-        if (!this.isConnected || this.ws || this.pc) return false;
+        if (!this.isConnected || document.hidden || this.ws || this.pc) return false;
+        if (this._signing || this._signTID) return false;
 
-        const divMode = this.querySelector('.mode').innerText;
-        if (divMode === 'Loading..') return;
+        if (this._retryTID) {
+            clearTimeout(this._retryTID);
+            this._retryTID = 0;
+        }
 
         this.setStatus('Loading..');
+        const jitter = 50 + Math.floor(Math.random() * 250);
+        const gen = this._connGen = (this._connGen || 0) + 1;
 
-        const signPath = params => this.hass.callWS({
-            type: 'auth/sign_path',
-            path: '/api/webrtc/ws?' + new URLSearchParams(params),
-        }).then(data => this.hass.hassUrl(data.path));
+        this._signTID = setTimeout(() => {
+            this._signTID = 0;
+            if (this._connGen !== gen || !this.isConnected || document.hidden || this.ws || this.pc) return;
+            this._signing = true;
+            const signStart = Date.now();
 
-        const connect = async () => {
-            const {poster, poster_remote, entity, url, server} = this.config;
+            const signPath = params => this.hass.callWS({
+                type: 'auth/sign_path',
+                path: '/api/webrtc/ws?' + new URLSearchParams(params),
+            }).then(data => this.hass.hassUrl(data.path));
 
-            if (poster && !poster_remote) {
-                this.video.poster = await signPath({poster});
-            }
+            const connect = async () => {
+                try {
+                    const {poster, poster_remote, entity, url, server} = this.config;
 
-            const params = {};
-            if (entity) {
-                params.entity = entity;
-            } else if (url) {
-                params.url = url;
-            } else {
-                this.setStatus('IMG');
-                return;
-            }
+                    if (poster && !poster_remote) {
+                        const p = await signPath({poster});
+                        if (this._connGen !== gen || !this.isConnected || document.hidden || this.ws || this.pc) return;
+                        this.video.poster = p;
+                    }
 
-            if (server) {
-                params.server = server;
-            }
+                    const params = {};
+                    if (entity) {
+                        params.entity = entity;
+                    } else if (url) {
+                        params.url = url;
+                    } else {
+                        this.setStatus('IMG');
+                        return;
+                    }
 
-            const path = await signPath(params);
-            this.wsURL = 'ws' + path.substring(4);
+                    if (server) {
+                        params.server = server;
+                    }
 
-            if (super.onconnect()) {
-                this.setStatus('Loading...');
-            } else {
-                this.setStatus('error', 'unable to connect');
-            }
-        };
+                    const path = await signPath(params);
+                    if (this._connGen !== gen || !this.isConnected || document.hidden || this.ws || this.pc) return;
+                    this.wsURL = 'ws' + path.substring(4);
 
-        connect().catch(er => {
-            this.setStatus('error', er);
-        });
+                    if (super.onconnect()) {
+                        this.setStatus('Loading...');
+                    } else {
+                        this.setStatus('error', 'unable to connect');
+                        this.scheduleRetry(2000);
+                    }
+                } finally {
+                    if (this._connGen === gen) {
+                        this._signing = false;
+                    }
+                }
+            };
+
+            connect().catch(er => {
+                if (this._connGen !== gen) return;
+                this.setStatus('error', er);
+                if (Date.now() - signStart < 15000) {
+                    this.scheduleRetry(2000);
+                }
+            });
+        }, jitter);
+
+        return true;
     }
 
     onopen() {
@@ -369,7 +415,7 @@ class WebRTCCamera extends VideoRTC {
         // without a poster, Android WebView draws its grey play-button placeholder whenever the video has
         // no frame (before the first one and while switching MSE -> WebRTC). A transparent image hides it;
         // 300x150 is the default size of an empty video, so the layout while loading stays the same
-        if (!this.config.poster) this.video.poster = 'data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'300\' height=\'150\'/%3E';
+        if (!this.config.poster && /Android/i.test(navigator.userAgent)) this.video.poster = 'data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'300\' height=\'150\'/%3E';
     }
 
     get hasTapAction() {
