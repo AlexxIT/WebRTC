@@ -548,9 +548,10 @@ class WebRTCCamera extends VideoRTC {
         }
         for (const [start, end] of [['touchstart', 'touchend'], ['mousedown', 'mouseup']]) {
             ptz.addEventListener(start, startEvt => {
+                if (!startEvt.target.icon || (start === 'mousedown' && startEvt.button !== 0)) return;
                 const {className} = startEvt.target;
                 startEvt.preventDefault();
-                if (startEvt.target.icon) this.haptic();
+                this.haptic();
                 handle('start_' + className);
                 window.addEventListener(end, endEvt => {
                     endEvt.preventDefault();
