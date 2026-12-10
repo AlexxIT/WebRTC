@@ -295,6 +295,11 @@ class WebRTCCamera extends VideoRTC {
     updateStreamUI() {
         if (!this.shadowRoot) return;
 
+        const volume = this.querySelector('.volume');
+        if (volume) {
+            volume.icon = this.video.muted ? 'mdi:volume-mute' : 'mdi:volume-high';
+        }
+
         const stream = this.querySelector('.stream');
         if (!stream) return;
 
@@ -750,10 +755,8 @@ class WebRTCCamera extends VideoRTC {
             }
             if (icon === 'mdi:play') {
                 this.play();
-            } else if (icon === 'mdi:volume-mute') {
-                video.muted = false;
-            } else if (icon === 'mdi:volume-high') {
-                video.muted = true;
+            } else if (icon === 'mdi:volume-mute' || icon === 'mdi:volume-high') {
+                video.muted = !video.muted;
             } else if (icon === 'mdi:fullscreen') {
                 requestFullscreen().catch(console.warn);
             } else if (icon === 'mdi:fullscreen-exit') {
