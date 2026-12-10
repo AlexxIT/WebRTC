@@ -64,9 +64,8 @@ async def async_setup(hass: HomeAssistant, config: dict):
     path = Path(__file__).parent / "www"
 
     content, version = await hass.async_add_executor_job(build_frontend, path)
-    register_content(
-        hass, "/webrtc/webrtc-camera.js", content, "application/javascript"
-    )
+    # Use HomeAssistantView to enable CORS support for Chromecast.
+    hass.http.register_view(FrontendView(content))
 
     # 2. Add card to resources
     await utils.init_resource(hass, "/webrtc/webrtc-camera.js", version)
@@ -436,8 +435,15 @@ def build_frontend(path: Path) -> tuple[bytes, str]:
     return content, version
 
 
-def register_content(hass, url, body, content_type):
-    async def handler(request):
-        return web.Response(body=body, content_type=content_type)
+class FrontendView(HomeAssistantView):
+    url = "/webrtc/webrtc-camera.js"
+    name = "webrtc:card"
+    requires_auth = False
 
-    hass.http.app.router.add_get(url, handler)
+    def __init__(self, body: bytes):
+        self.body = body
+
+    async def get(self, request: web.Request):
+        return web.Response(body=self.body, content_type="application/javascript")
+
+    head = get
