@@ -319,6 +319,27 @@ shortcuts:
 
 Use `service` and optional `service_data` to call a Home Assistant action, or `more_info` to open an entity's More Info dialog.
 
+Use `action: fire-dom-event` to dispatch a custom Lovelace event, for example to perform a [Browser Mod](https://github.com/thomasloven/hass-browser_mod) action in the current browser.
+
+```yaml
+shortcuts:
+  - name: Close popup
+    icon: mdi:close-circle
+    action: fire-dom-event
+    browser_mod:
+      service: browser_mod.close_popup
+```
+
+<details>
+  <summary>See also</summary>
+
+- [Browser calls vs. server calls](https://github.com/thomasloven/hass-browser_mod/blob/master/documentation/services.md#calling-services---server-call-vs-browser-call)
+- [Browser Mod services](https://github.com/thomasloven/hass-browser_mod/blob/master/documentation/services.md)
+- [Browser Mod popup examples](https://github.com/thomasloven/hass-browser_mod/blob/master/documentation/popups.md)
+- [Feature request #940](https://github.com/AlexxIT/WebRTC/issues/940)
+
+</details>
+
 **Tap action**
 
 ```yaml

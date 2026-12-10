@@ -840,7 +840,13 @@ class WebRTCCamera extends VideoRTC {
                 event.detail = {entityId: value.more_info};
                 ev.target.dispatchEvent(event);
             }
-            if (value.service !== undefined) {
+            if (value.service === 'fire-dom-event') {
+                ev.target.dispatchEvent(new CustomEvent('ll-custom', {
+                    bubbles: true,
+                    composed: true,
+                    detail: value,
+                }));
+            } else if (value.service !== undefined) {
                 const [domain, name] = value.service.split('.');
                 this.hass.callService(domain, name, value.service_data || {}).catch(console.warn);
             }
