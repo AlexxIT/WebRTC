@@ -138,7 +138,8 @@ class WebRTCPlayer(MediaPlayerEntity):
             },
             timeout=9,
         ) as r:
-            assert r.ok
+            if not r.ok:
+                raise HomeAssistantError(f"go2rtc playback failed: HTTP {r.status}")
 
     async def async_media_stop(self) -> None:
         async with async_get_clientsession(self.hass).post(
@@ -146,7 +147,8 @@ class WebRTCPlayer(MediaPlayerEntity):
             params={"dst": self.unique_id, "src": ""},
             timeout=3,
         ) as r:
-            assert r.ok
+            if not r.ok:
+                raise HomeAssistantError(f"go2rtc stop failed: HTTP {r.status}")
 
     async def async_update(self):
         try:
