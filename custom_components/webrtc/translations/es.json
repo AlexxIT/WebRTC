@@ -30,7 +30,7 @@
     "services": {
       "create_link": {
         "name": "Crear enlace",
-        "description": "Crea un enlace temporal o permanente a un stream (ingresa `url` o `entidad`)",
+        "description": "Crea un enlace temporal o permanente a un stream (ingresa `url` o `entity`)",
         "fields": {
           "link_id": {
             "name": "ID del enlace",
@@ -72,7 +72,7 @@
           },
           "extra": {
             "name": "Extra",
-            "descripción": "Parámetros adicionales de la tarjeta"
+            "description": "Parámetros adicionales de la tarjeta"
           },
           "force": {
             "name": "Forzar",
@@ -84,5 +84,17 @@
           }
         }
       }
+    },
+    "options": {
+      "step": {
+        "init": {
+          "title": "WebRTC Camera",
+          "description": "Advertencia: estas opciones reducen la seguridad. Las URL arbitrarias pueden exponer servicios internos, plantillas y, según la configuración de go2rtc, permitir la ejecución de comandos. Los servidores personalizados pueden recibir las URL de las cámaras, incluidas sus credenciales, y podrían acceder a servicios internos. Actívalas solo para usuarios de confianza.",
+          "data": {
+            "allow_unsafe_urls": "Permitir URL arbitrarias de stream y de póster para usuarios no administradores",
+            "allow_unsafe_server": "Permitir servidores go2rtc personalizados para usuarios no administradores"
+          }
+        }
+      }
     }
-  }
+}
