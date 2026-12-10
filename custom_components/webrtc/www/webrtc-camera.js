@@ -430,6 +430,7 @@ class WebRTCCamera extends VideoRTC {
             hasHome = hasHome || this.config.ptz['data' + prefix + '_home'];
         }
 
+        const opacity = parseFloat(this.config.ptz.opacity);
         const card = this.querySelector('.card');
         card.insertAdjacentHTML('beforebegin', `
             <style>
@@ -442,7 +443,7 @@ class WebRTCCamera extends VideoRTC {
                     flex-direction: column;
                     gap: 10px;
                     transition: opacity .3s ease-in-out;
-                    opacity: ${parseFloat(this.config.ptz.opacity) || 0.4};
+                    opacity: ${Number.isFinite(opacity) ? opacity : 0.4};
                 }
                 .ptz:hover {
                     opacity: 1 !important;
