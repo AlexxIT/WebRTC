@@ -757,8 +757,9 @@ class WebRTCCamera extends VideoRTC {
                 }
                 return;
             }
-            if (icon === 'mdi:play') {
-                this.play();
+            if (icon === 'mdi:play' || icon === 'mdi:pause') {
+                if (video.paused) this.play();
+                else video.pause();
             } else if (icon === 'mdi:volume-mute' || icon === 'mdi:volume-high') {
                 video.muted = !video.muted;
             } else if (icon === 'mdi:fullscreen' || icon === 'mdi:fullscreen-exit') {
@@ -785,12 +786,12 @@ class WebRTCCamera extends VideoRTC {
         });
 
         const play = this.querySelector('.play');
-        this.listenUI(video, 'play', () => {
-            play.style.display = 'none';
-        });
-        this.listenUI(video, 'pause', () => {
-            play.style.display = 'block';
-        });
+        const updatePlay = () => {
+            play.icon = video.paused ? 'mdi:play' : 'mdi:pause';
+        };
+        this.listenUI(video, 'play', updatePlay);
+        this.listenUI(video, 'pause', updatePlay);
+        updatePlay();
 
         const volume = this.querySelector('.volume');
         this.listenUI(video, 'loadeddata', () => {
