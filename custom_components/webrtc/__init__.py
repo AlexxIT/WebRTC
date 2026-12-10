@@ -238,7 +238,7 @@ async def ws_poster(hass: HomeAssistant, params: dict) -> web.Response:
 
     async with async_get_clientsession(hass).get(url) as r:
         body = await r.read()
-        return web.Response(body=body, content_type=r.content_type)
+        return web.Response(body=body, status=r.status, content_type=r.content_type)
 
 
 def check_request_permissions(
