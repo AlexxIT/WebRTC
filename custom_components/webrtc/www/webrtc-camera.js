@@ -830,7 +830,7 @@ class WebRTCCamera extends VideoRTC {
         shortcuts.addEventListener('click', ev => {
             const value = this.config.shortcuts[ev.target.dataset.index];
             if (!value) return;
-            if (value.more_info !== undefined || value.service !== undefined) this.haptic();
+            if (value.more_info !== undefined || value.service !== undefined || value.action === 'fire-dom-event') this.haptic();
             if (value.more_info !== undefined) {
                 const event = new Event('hass-more-info', {
                     bubbles: true,
@@ -840,7 +840,7 @@ class WebRTCCamera extends VideoRTC {
                 event.detail = {entityId: value.more_info};
                 ev.target.dispatchEvent(event);
             }
-            if (value.service === 'fire-dom-event') {
+            if (value.action === 'fire-dom-event') {
                 ev.target.dispatchEvent(new CustomEvent('ll-custom', {
                     bubbles: true,
                     composed: true,
