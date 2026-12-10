@@ -218,10 +218,15 @@ class WebRTCCamera extends VideoRTC {
 
         this.setStatus('Loading..');
 
-        const signPath = params => this.hass.callWS({
-            type: 'auth/sign_path',
-            path: '/api/webrtc/ws?' + new URLSearchParams(params),
-        }).then(data => this.hass.hassUrl(data.path));
+        const signPath = params => {
+            const path = '/api/webrtc/ws?' + new URLSearchParams(params);
+            return this.hass.callWS({type: 'auth/sign_path', path}).then(data => {
+                // Hass returns the query string decoded, which corrupts `#` and `%xx` in stream URLs.
+                // So keep our own encoding and take only the signature (or the embed flag).
+                const signature = data.path.match(/[?&]((authSig|embed)=[^&]*)$/)[1];
+                return this.hass.hassUrl(path + '&' + signature);
+            });
+        };
 
         const connect = async () => {
             const {poster, poster_remote, entity, url, server} = this.config;
