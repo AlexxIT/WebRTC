@@ -5,11 +5,11 @@ import platform
 import homeassistant.helpers.config_validation as cv
 import voluptuous as vol
 import yaml
-from homeassistant.config_entries import ConfigFlow
+from homeassistant.config_entries import ConfigFlow, OptionsFlow
 from homeassistant.const import CONF_URL, CONF_USERNAME, CONF_PASSWORD
+from homeassistant.core import callback
 
-from . import DOMAIN, utils
-
+from . import CONF_ALLOW_UNSAFE_SERVER, CONF_ALLOW_UNSAFE_URLS, DOMAIN, utils
 
 # links for the user step description (hassfest does not allow URLs inside translations)
 USER_PLACEHOLDERS = {
@@ -21,6 +21,11 @@ USER_PLACEHOLDERS = {
 
 
 class FlowHandler(ConfigFlow, domain=DOMAIN):
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry):
+        return OptionsFlowHandler(config_entry)
+
     async def async_step_user(self, user_input=None):
         # check if only one integration instance
         if self._async_current_entries():
@@ -113,4 +118,30 @@ class FlowHandler(ConfigFlow, domain=DOMAIN):
                 }
             ),
             description_placeholders={"path": path},
+        )
+
+
+class OptionsFlowHandler(OptionsFlow):
+    def __init__(self, config_entry):
+        # Keep compatibility with HA versions before OptionsFlow.config_entry.
+        self._initial_options = config_entry.options
+
+    async def async_step_init(self, user_input=None):
+        if user_input is not None:
+            return self.async_create_entry(title="", data=user_input)
+
+        return self.async_show_form(
+            step_id="init",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        CONF_ALLOW_UNSAFE_URLS,
+                        default=self._initial_options.get(CONF_ALLOW_UNSAFE_URLS, False),
+                    ): cv.boolean,
+                    vol.Required(
+                        CONF_ALLOW_UNSAFE_SERVER,
+                        default=self._initial_options.get(CONF_ALLOW_UNSAFE_SERVER, False),
+                    ): cv.boolean,
+                }
+            ),
         )

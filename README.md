@@ -127,13 +127,23 @@ Authenticated, active Home Assistant users can use the card subject to their per
 | `poster`: static image or direct HTTP(S) URL | Loaded by the browser; the image must be accessible to it |
 | `url`: go2rtc stream name | Requires read access to all entities (default for Home Assistant users) |
 | `poster`: go2rtc stream name | Requires read access to all entities |
-| `url`: direct source (`rtsp:`, `ffmpeg:`, etc.) | Administrators only |
-| `server`: custom go2rtc server | Administrators only |
-| Server-side Jinja2 templates | Administrators only |
+| `url`: direct source (`rtsp:`, `ffmpeg:`, etc.) | Administrators only by default |
+| `server`: custom go2rtc server | Administrators only by default |
+| `poster`: direct go2rtc source | Administrators only by default |
+| Server-side Jinja2 templates (`url` and `poster`) | Administrators only by default |
 
-For shared dashboards, use `entity` or a configured go2rtc stream name. Do not use a direct source in `url`, a custom `server`, or server-side templates for non-admin viewers. A configured go2rtc stream name also avoids embedding camera credentials in the dashboard configuration.
+For shared dashboards, prefer `entity` or a configured go2rtc stream name. A configured go2rtc stream name also avoids embedding camera credentials in the dashboard configuration.
 
-Stream names are not linked to Home Assistant entities: every user with read access to all entities can open any stream configured in go2rtc, including streams not shown on their dashboards. A name containing `:` or `{` is treated as a source or template and requires administrator access.
+In **Settings → Devices & services → WebRTC Camera → Configure**, administrators can independently enable two options (both disabled by default):
+
+- **Allow arbitrary stream and poster URLs for non-admin users**: allows arbitrary go2rtc sources and server-side Jinja2 templates in both `url` and `poster`.
+- **Allow custom go2rtc servers for non-admin users**: allows the `server` override, including with `entity` sources.
+
+Both options require read access to all entities. They take effect for new requests without restarting Home Assistant and do not change checks for literal entity IDs or authentication. Administrator-only restrictions on `url`, `poster` and `server` elsewhere in this document describe the default configuration.
+
+**Security warning:** only enable these options if you trust these users. Arbitrary URLs may access internal services, evaluate Home Assistant templates and, depending on go2rtc configuration, execute commands on the streaming server. Custom servers may receive camera URLs including credentials and allow requests to internal services. Disabling either option affects new requests only; existing connections are not terminated.
+
+Stream names are not linked to Home Assistant entities: every user with read access to all entities can open any stream configured in go2rtc, including streams not shown on their dashboards. By default, a name containing `:` or `{` is treated as a source or template and requires administrator access.
 
 The `webrtc.create_link` and `webrtc.dash_cast` actions require administrator access when called with a user context. Existing public embed links retain their expiration and open limits (see [Cast or share stream](#cast-or-share-stream)).
 

@@ -21,13 +21,28 @@ from custom_components import webrtc
     (GROUP_ID_READ_ONLY, {"entities": {"all": {"read": True}}}, True),
     ("restricted", {"entities": {"entity_ids": {"camera.other": True}}}, False),
 ])
-@pytest.mark.parametrize("param", ["entity", "url"])
-def test_signed_camera_websocket(monkeypatch, group_id, policy, allowed, param):
+@pytest.mark.parametrize("custom_server, allow_unsafe_server", [
+    (False, False),
+    (True, False),
+    (True, True),
+])
+@pytest.mark.parametrize("param, direct_url, allow_unsafe_urls", [
+    ("entity", False, False),
+    ("url", False, False),
+    ("url", True, False),
+    ("url", True, True),
+])
+def test_signed_camera_websocket(
+    monkeypatch, group_id, policy, allowed, param, direct_url, allow_unsafe_urls,
+    custom_server, allow_unsafe_server,
+):
     async def run():
         entity = "camera.bramyfrigata_2"
         source = "rtsp://example.invalid/front"
-        # `url` is a stream name from the go2rtc config
-        value = entity if param == "entity" else "BABY_MONITOR_SUB"
+        if param == "entity":
+            value = entity
+        else:
+            value = source if direct_url else "BABY_MONITOR_SUB"
         expected = {"src": source, "name": entity} if param == "entity" else {"src": value}
         user = User(
             name="Viewer",
@@ -44,6 +59,8 @@ def test_signed_camera_websocket(monkeypatch, group_id, policy, allowed, param):
         manager.async_get_refresh_token.side_effect = {token.id: token}.get
         manager.async_create_system_user.return_value = SimpleNamespace(id="content")
         manager.async_create_refresh_token.return_value = SimpleNamespace(id="content-token")
+        monkeypatch.setattr(webrtc.WebSocketView, "allow_unsafe_urls", allow_unsafe_urls)
+        monkeypatch.setattr(webrtc.WebSocketView, "allow_unsafe_server", allow_unsafe_server)
         hass = SimpleNamespace(data={}, auth=manager, http=None)
         store = MagicMock(return_value=SimpleNamespace(
             async_load=AsyncMock(return_value=None), async_save=AsyncMock(),
@@ -86,10 +103,13 @@ def test_signed_camera_websocket(monkeypatch, group_id, policy, allowed, param):
                 Mock(), hass, messages.append, user, token, **kwargs,
             )
             try:
+                path = f"/api/webrtc/ws?{param}={value}"
+                if custom_server:
+                    path += f"&server={client.make_url('/')}"
                 connection.async_handle({
                     "id": 1,
                     "type": "auth/sign_path",
-                    "path": f"/api/webrtc/ws?{param}={value}",
+                    "path": path,
                 })
                 assert len(messages) == 1
                 result = messages[0]
@@ -100,7 +120,11 @@ def test_signed_camera_websocket(monkeypatch, group_id, policy, allowed, param):
             finally:
                 connection.async_handle_close()
 
-            if allowed:
+            if (
+                allowed
+                and (not direct_url or allow_unsafe_urls)
+                and (not custom_server or allow_unsafe_server)
+            ):
                 async with client.ws_connect(path) as ws:
                     assert await ws.receive_json(timeout=5) == expected
                 if param == "entity":

@@ -62,10 +62,8 @@ def test_stream_name_permissions(params):
     {"url": "{{ states('sensor.example') }}"},
     {"url": "{% if true %}front{% endif %}"},
     {"url": "front", "server": "http://example.invalid/"},
-    {"url": "front", "poster": "camera.front"},
     {"poster": "http://example.invalid/front.jpg"},
     {"entity": "camera.front", "server": "http://example.invalid/"},
-    {"entity": "camera.front", "url": ""},
     {"entity": "image.front"},
     {"poster": ""},
     {"poster": "{{ states('sensor.example') }}"},
@@ -106,3 +104,112 @@ def test_duplicate_params_rejected_for_admin():
     request, _ = make_request([("url", "front"), ("url", "other")], admin=True)
     with pytest.raises(HTTPForbidden):
         check_request_permissions(request)
+
+
+@pytest.mark.parametrize("url", [
+    "rtsp://example.invalid/front",
+    "ffmpeg:front#video=h264",
+    "{{ states('sensor.example') }}",
+])
+def test_unsafe_urls_allowed(url):
+    request, user = make_request({"url": url})
+    check_request_permissions(request, allow_unsafe_urls=True)
+    user.permissions.access_all_entities.assert_called_once_with(POLICY_READ)
+
+
+@pytest.mark.parametrize("params, kwargs", [
+    ({"url": "rtsp://example.invalid/front"}, {"all_entities": False}),
+    ({"url": "rtsp://example.invalid/front"}, {"anonymous": True}),
+    ({"url": "rtsp://example.invalid/front"}, {"active": False}),
+    ({"url": ""}, {}),
+    ({"url": "front", "server": "http://example.invalid/"}, {}),
+    ({"poster": "{{ states('sensor.example') }}"}, {"all_entities": False}),
+    ({"poster": "camera.{{ 'front' }}"}, {"all_entities": False}),
+    ({"poster": "rtsp://example.invalid/front"}, {"all_entities": False}),
+    ({"poster": "{{ 'front' }}"}, {"anonymous": True}),
+    ({"poster": "{{ 'front' }}"}, {"active": False}),
+    ({"poster": ""}, {}),
+    ({"poster": "camera.front"}, {"allowed": False}),
+    ({"entity": "camera.front"}, {"allowed": False}),
+    ({"poster": "image.front"}, {"allowed": False}),
+    ([("url", "front"), ("url", "other")], {}),
+])
+def test_unsafe_urls_preserve_permissions(params, kwargs):
+    request, _ = make_request(params, **kwargs)
+    with pytest.raises(HTTPForbidden):
+        check_request_permissions(request, allow_unsafe_urls=True)
+
+
+@pytest.mark.parametrize("allow_unsafe_urls", [False, True])
+@pytest.mark.parametrize("allow_unsafe_server", [False, True])
+@pytest.mark.parametrize("direct_url", [False, True])
+def test_independent_unsafe_options(allow_unsafe_urls, allow_unsafe_server, direct_url):
+    url = "rtsp://example.invalid/front" if direct_url else "front"
+    request, _ = make_request({"url": url, "server": "http://example.invalid/"})
+    options = dict(allow_unsafe_urls=allow_unsafe_urls, allow_unsafe_server=allow_unsafe_server)
+    if allow_unsafe_server and (allow_unsafe_urls or not direct_url):
+        check_request_permissions(request, **options)
+    else:
+        with pytest.raises(HTTPForbidden):
+            check_request_permissions(request, **options)
+
+
+@pytest.mark.parametrize("params, kwargs", [
+    ({"url": "front"}, {}),
+    ({"entity": "camera.front"}, {}),
+    ({"url": "front"}, {"all_entities": False}),
+    ({"entity": "camera.front"}, {"all_entities": False}),
+    ({"entity": "camera.front"}, {"allowed": False}),
+    ({"url": "front"}, {"anonymous": True}),
+    ({"url": "front"}, {"active": False}),
+    ({"url": "front", "entity": "camera.front"}, {}),
+])
+def test_custom_server_permissions(params, kwargs):
+    request, user = make_request({**params, "server": "http://example.invalid/"}, **kwargs)
+    if kwargs:
+        with pytest.raises(HTTPForbidden):
+            check_request_permissions(request, allow_unsafe_server=True)
+    else:
+        check_request_permissions(request, allow_unsafe_server=True)
+        if "entity" in params:
+            user.permissions.check_entity.assert_called_once_with(params["entity"], POLICY_READ)
+
+
+@pytest.mark.parametrize("poster", [
+    "rtsp://example.invalid/front",
+    "{{ 'front' }}",
+    "camera.{{ 'front' }}",
+    "image.{{ 'front' }}",
+    "{% if true %}front{% endif %}",
+])
+@pytest.mark.parametrize("allow_unsafe_urls", [False, True])
+def test_unsafe_poster_permissions(poster, allow_unsafe_urls):
+    request, user = make_request({"poster": poster})
+    if allow_unsafe_urls:
+        check_request_permissions(request, allow_unsafe_urls=True)
+        user.permissions.access_all_entities.assert_called_once_with(POLICY_READ)
+    else:
+        with pytest.raises(HTTPForbidden):
+            check_request_permissions(request)
+    user.permissions.check_entity.assert_not_called()
+
+
+@pytest.mark.parametrize("params, entity_id", [
+    ({"poster": "camera.front", "url": "front"}, "camera.front"),
+    ({"entity": "camera.front", "url": ""}, "camera.front"),
+    ({"entity": "camera.front", "url": "front"}, "camera.front"),
+    ({"poster": "image.front", "entity": "camera.other", "url": "front"}, "image.front"),
+    ({"entity": "camera.front", "url": "rtsp://example.invalid/front"}, "camera.front"),
+])
+@pytest.mark.parametrize("allow_unsafe_urls", [False, True])
+def test_source_priority(params, entity_id, allow_unsafe_urls):
+    request, user = make_request(params, all_entities=False)
+    check_request_permissions(request, allow_unsafe_urls=allow_unsafe_urls)
+    user.permissions.check_entity.assert_called_once_with(entity_id, POLICY_READ)
+    user.permissions.access_all_entities.assert_not_called()
+
+    request, user = make_request(params, allowed=False)
+    with pytest.raises(HTTPForbidden):
+        check_request_permissions(request, allow_unsafe_urls=allow_unsafe_urls)
+    user.permissions.check_entity.assert_called_once_with(entity_id, POLICY_READ)
+    user.permissions.access_all_entities.assert_not_called()

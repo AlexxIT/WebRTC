@@ -27,6 +27,18 @@
       }
     }
   },
+  "options": {
+    "step": {
+      "init": {
+        "title": "WebRTC Camera",
+        "description": "Warning: these options weaken security. Arbitrary URLs can expose internal services, templates and, depending on go2rtc configuration, allow command execution. Custom servers can receive camera URLs including credentials and may access internal services. Enable only for trusted users.",
+        "data": {
+          "allow_unsafe_urls": "Allow arbitrary stream and poster URLs for non-admin users",
+          "allow_unsafe_server": "Allow custom go2rtc servers for non-admin users"
+        }
+      }
+    }
+  },
   "services": {
     "create_link": {
       "name": "Create Link",

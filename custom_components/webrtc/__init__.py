@@ -14,7 +14,7 @@ from homeassistant.components.binary_sensor import HomeAssistant  # fix tests
 from homeassistant.components.camera import async_get_stream_source, async_get_image
 from homeassistant.components.http import HomeAssistantView
 from homeassistant.components.http.const import KEY_HASS_USER
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import ATTR_ENTITY_ID, CONF_URL, EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import ServiceCall
 from homeassistant.helpers import config_validation as cv
@@ -27,6 +27,9 @@ from . import utils
 from .utils import DOMAIN, Server
 
 _LOGGER = logging.getLogger(__name__)
+
+CONF_ALLOW_UNSAFE_URLS = "allow_unsafe_urls"
+CONF_ALLOW_UNSAFE_SERVER = "allow_unsafe_server"
 
 CREATE_LINK_SCHEMA = vol.Schema(
     {
@@ -131,28 +134,38 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry):
     if not go_url:
         go_url = await utils.check_go2rtc(hass)
 
-    if go_url:
+    if not go_url:
+        # 3. Serve go2rtc binary manually
+        binary = await hass.async_add_executor_job(utils.validate_binary, hass)
+        if not binary:
+            return False
+
+        hass.data[DOMAIN] = server = Server(binary)
+        server.start()
+
+        hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, server.stop)
+    else:
         # netloc example: admin:admin@192.168.1.123:1984
         hass.data[DOMAIN] = go_url
-        return True
 
-    # 3. Serve go2rtc binary manually
-    binary = await hass.async_add_executor_job(utils.validate_binary, hass)
-    if not binary:
-        return False
-
-    hass.data[DOMAIN] = server = Server(binary)
-    server.start()
-
-    hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, server.stop)
+    # Apply options after successful setup and keep them up to date.
+    WebSocketView.set_options(entry.options)
+    entry.async_on_unload(entry.add_update_listener(async_update_options))
 
     return True
+
+
+async def async_update_options(hass: HomeAssistant, entry: ConfigEntry):
+    # Ignore pending updates from an entry that is no longer loaded.
+    if entry.state is ConfigEntryState.LOADED:
+        WebSocketView.set_options(entry.options)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry):
     server = hass.data[DOMAIN]
     if isinstance(server, Server):
         server.stop()
+    WebSocketView.set_options({})
     return True
 
 
@@ -228,7 +241,11 @@ async def ws_poster(hass: HomeAssistant, params: dict) -> web.Response:
         return web.Response(body=body, content_type=r.content_type)
 
 
-def check_request_permissions(request: web.Request) -> None:
+def check_request_permissions(
+    request: web.Request,
+    allow_unsafe_urls: bool = False,
+    allow_unsafe_server: bool = False,
+) -> None:
     """Use HA authentication and authorize the requested source."""
     user = request.get(KEY_HASS_USER)
     if user is None or not user.is_active:
@@ -246,77 +263,75 @@ def check_request_permissions(request: web.Request) -> None:
         return
 
     # Non-admin users must use the go2rtc server configured by the
-    # integration administrator.
+    # integration administrator unless custom servers are explicitly allowed.
     if "server" in params:
-        raise HTTPForbidden()
+        if not allow_unsafe_server:
+            raise HTTPForbidden()
+
+        # Custom servers may receive camera source URLs and credentials.
+        # Require unrestricted entity read access.
+        if not user.permissions.access_all_entities(POLICY_READ):
+            raise HTTPForbidden()
 
     # Follow the same source selection rules as WebSocketView,
     # ws_poster and ws_connect to authorize the actual requested source.
+    # Source priority: poster, entity, url.
+
     if "poster" in params:
-        if "url" in params:
-            raise HTTPForbidden()
+        poster = params["poster"]
 
-        entity_id = params["poster"]
-        domains = ("camera.", "image.")
+        # A poster can reference an HA camera or image entity,
+        # a go2rtc source or a Jinja2 template.
+        # Only literal entity IDs are subject to entity-level permissions.
+        # Templates must follow the same restrictions as arbitrary sources.
+        if (
+            poster.startswith(("camera.", "image."))
+            and "{{" not in poster
+            and "{%" not in poster
+        ):
+            return check_entity_permissions(user, poster)
 
-        # A poster can reference either an HA entity or a go2rtc stream.
-        if not entity_id.startswith(domains):
-            return check_stream_name(user, entity_id)
-
-    elif "url" in params:
-        # Reject ambiguous requests containing both source types.
-        if "entity" in params:
-            raise HTTPForbidden()
-
-        return check_stream_name(user, params["url"])
-
-    else:
-        entity_id = params.get("entity", "")
-        domains = ("camera.",)
+        return check_source_permissions(user, poster, allow_unsafe_urls)
 
     # Only camera entities are supported as video sources.
-    # Posters can also reference image entities.
-    if not entity_id.startswith(domains):
-        raise HTTPForbidden()
+    # A non-empty entity takes precedence over url, as in ws_connect.
+    if entity := params.get("entity"):
+        if not entity.startswith("camera."):
+            raise HTTPForbidden()
 
-    # Only literal, canonical entity IDs are allowed.
-    # Never render user-provided templates for non-admin users,
-    # because templates could access unauthorized entities or sources.
+        return check_entity_permissions(user, entity)
+
+    # Allow named go2rtc streams for users with unrestricted entity
+    # read access. Arbitrary sources and templates require explicit opt-in.
+    if url := params.get("url"):
+        return check_source_permissions(user, url, allow_unsafe_urls)
+
+    # No supported source was provided.
+    raise HTTPForbidden()
+
+
+def check_entity_permissions(user, entity: str) -> None:
+    """Authorize a literal, canonical HA entity ID."""
     try:
-        if cv.entity_id(entity_id) != entity_id:
+        if cv.entity_id(entity) != entity:
             raise HTTPForbidden()
     except vol.Invalid:
         raise HTTPForbidden() from None
 
-    # Delegate entity-level access control to Home Assistant.
-    if not user.permissions.check_entity(entity_id, POLICY_READ):
+    if not user.permissions.check_entity(entity, POLICY_READ):
         raise HTTPForbidden()
 
 
-def check_stream_name(user, name: str) -> None:
-    """Authorize access to an existing named go2rtc stream."""
-
-    # go2rtc resolves an existing stream by name before attempting
-    # to create a new stream from a source URL.
-    #
-    # Creating a new source requires a supported scheme followed by
-    # a colon (rtsp:, ffmpeg:, exec:, etc.). Rejecting colons prevents
-    # non-admin users from supplying arbitrary source URLs.
-    #
-    # Reject opening braces to prevent server-side Jinja2 rendering.
-    if not name or ":" in name or "{" in name:
+def check_source_permissions(user, name: str, allow_unsafe_urls: bool = False) -> None:
+    """Authorize a go2rtc source or a source template."""
+    if not name:
         raise HTTPForbidden()
 
-    # go2rtc stream names have no reliable mapping to HA entity IDs.
-    # Entity-level permissions therefore cannot be enforced here.
-    #
-    # Allow named streams only to users with unrestricted entity read
-    # access. This includes standard HA users and read-only users,
-    # but excludes users with granular entity permissions.
-    #
-    # Such users can access any existing named stream on the configured
-    # go2rtc server, including dynamically created streams and streams
-    # not exposed as HA entities or displayed on their dashboards.
+    # Colons can introduce arbitrary sources and braces can introduce templates.
+    if not allow_unsafe_urls and (":" in name or "{" in name):
+        raise HTTPForbidden()
+
+    # Sources cannot be mapped reliably to HA entities. Require unrestricted read access.
     if not user.permissions.access_all_entities(POLICY_READ):
         raise HTTPForbidden()
 
@@ -325,6 +340,14 @@ class WebSocketView(HomeAssistantView):
     url = "/api/webrtc/ws"
     name = "api:webrtc:ws"
     requires_auth = False
+
+    allow_unsafe_urls = False
+    allow_unsafe_server = False
+
+    @classmethod
+    def set_options(cls, options):
+        cls.allow_unsafe_urls = options.get(CONF_ALLOW_UNSAFE_URLS, False)
+        cls.allow_unsafe_server = options.get(CONF_ALLOW_UNSAFE_SERVER, False)
 
     async def get(self, request: web.Request):
         params = request.query
@@ -350,7 +373,9 @@ class WebSocketView(HomeAssistantView):
         else:
             # Keep requires_auth=False for embed links and to avoid HA IP bans
             # on expired signatures. HA middleware still authenticates requests.
-            check_request_permissions(request)
+            check_request_permissions(
+                request, self.allow_unsafe_urls, self.allow_unsafe_server
+            )
 
         hass = request.app["hass"]
 
