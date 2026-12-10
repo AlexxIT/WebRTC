@@ -614,6 +614,11 @@ class WebRTCCamera extends VideoRTC {
                 cancel();
                 if (!tap || !this.hasTapAction) return;
 
+                if (this.config.tap_action.action === 'fullscreen') {
+                    if (fullscreen.style.display !== 'none') fullscreen.click();
+                    return;
+                }
+
                 this.dispatchEvent(new CustomEvent('hass-action', {
                     bubbles: true,
                     composed: true,

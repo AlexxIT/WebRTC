@@ -351,6 +351,8 @@ tap_action:
 ```
 
 Supports Home Assistant [dashboard actions](https://www.home-assistant.io/dashboards/actions/) with `ui: true`.
+Use `action: fullscreen` to toggle fullscreen by tapping the video.
+
 When a tap action other than `none` is configured, `mouse_double_click_zoom` and `touch_tap_drag_zoom` are disabled. Other digital PTZ gestures and the card's controls remain available.
 
 ### Styling
