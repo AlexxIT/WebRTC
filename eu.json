@@ -1,0 +1,100 @@
+{
+  "config": {
+    "abort": {
+      "arch": "Sistema eragilearen arkitektura ez da bateragarria: {uname}",
+      "single_instance_allowed": "Dagoeneko konfiguratuta dago. Konfigurazio bakarra egin daiteke."
+    },
+    "error": {
+      "connect": "Ezin da go2rtc zerbitzarira konektatu"
+    },
+    "step": {
+      "user": {
+        "title": "go2rtc URLa",
+        "description": "Hautatu [go2rtc]({go2rtc_url}) jario-zerbitzariaren bertsioa:\n1. Integratutako go2rtc bertsioa nahi baduzu, utzi hutsik (*oinarrizko erabiltzaileak*)\n2. [go2rtc]({go2rtc_addon_url}) edo [Frigate 12+]({frigate_url}) gehigarria instalatzen baduzu, ezarri `{local_url}` (*erabiltzaile aurreratuak*)\n3. go2rtc beste zerbitzari batean instalatzen baduzu, ezarri helbide pertsonalizatu bat (*hackerrak*)",
+        "data": {
+          "url": "URLa"
+        }
+      },
+      "config": {
+        "title": "go2rtc konfigurazioa",
+        "description": "Bide-izena: `{path}`",
+        "data": {
+          "api": "WebUI publikoa 1984 atakan",
+          "rtsp": "RTSP publikoa 8554 atakan",
+          "username": "Erabiltzaile-izen publikoa (Web eta RTSP)",
+          "password": "Pasahitz publikoa (Web eta RTSP)"
+        }
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "WebRTC Camera",
+        "description": "Abisua: aukera hauek segurtasuna ahultzen dute. Nahierako URLek barne-zerbitzuak eta txantiloiak agerian utz ditzakete eta, go2rtc konfigurazioaren arabera, komandoak exekutatzea ahalbidetu dezakete. Zerbitzari pertsonalizatuek kameren URLak jaso ditzakete, kredentzialak barne, eta barne-zerbitzuetarako sarbidea izan dezakete. Gaitu konfiantzazko erabiltzaileentzat soilik.",
+        "data": {
+          "allow_unsafe_urls": "Baimendu jarioen eta poster-irudien nahierako URLak administratzaile ez diren erabiltzaileentzat",
+          "allow_unsafe_server": "Baimendu go2rtc zerbitzari pertsonalizatuak administratzaile ez diren erabiltzaileentzat"
+        }
+      }
+    }
+  },
+  "services": {
+    "create_link": {
+      "name": "Sortu esteka",
+      "description": "Sortu jario baterako esteka bat, aldi baterakoa edo iraunkorra (zehaztu `url` edo `entity`)",
+      "fields": {
+        "link_id": {
+          "name": "Estekaren IDa",
+          "description": "Sortu zure estekarako ID bat, ausazkoa edo iraunkorra"
+        },
+        "url": {
+          "name": "URLa",
+          "description": "RTSP jariorako esteka"
+        },
+        "entity": {
+          "name": "Entitatea",
+          "description": "Kameraren entity_id-a"
+        },
+        "open_limit": {
+          "name": "Irekitze-muga",
+          "description": "Esteka zenbat aldiz ireki daitekeen (0 - mugarik gabe)"
+        },
+        "time_to_live": {
+          "name": "Bizi-denbora",
+          "description": "Esteka zenbat segundo iraungo duen (0 - mugarik gabe)"
+        }
+      }
+    },
+    "dash_cast": {
+      "name": "DashCast",
+      "description": "Transmititu jarioa Chromecast gailu batera DashCast aplikazioaren bidez",
+      "fields": {
+        "entity_id": {
+          "name": "Multimedia-entitatea",
+          "description": "Multimedia-erreproduzigailuaren entity_id-a"
+        },
+        "url": {
+          "name": "URLa",
+          "description": "RTSP jariorako esteka"
+        },
+        "entity": {
+          "name": "Entitatea",
+          "description": "Kameraren entity_id-a"
+        },
+        "extra": {
+          "name": "Osagarriak",
+          "description": "Txartelaren parametro osagarriak"
+        },
+        "force": {
+          "name": "Behartu",
+          "description": "Berrabiarazi DashCast aplikazioa derrigorrez"
+        },
+        "hass_url": {
+          "name": "Hass URLa",
+          "description": "Hass zerbitzariaren oinarri-URLa, eskuz ezarria"
+        }
+      }
+    }
+  }
+}
