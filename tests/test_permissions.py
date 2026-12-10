@@ -10,13 +10,16 @@ from multidict import MultiDict
 from custom_components.webrtc import check_request_permissions
 
 
-def make_request(params, *, admin=False, active=True, allowed=True, anonymous=False):
+def make_request(
+    params, *, admin=False, active=True, allowed=True, anonymous=False, all_entities=True,
+):
     user = SimpleNamespace(
         is_admin=admin,
         is_active=active,
         permissions=Mock(),
     )
     user.permissions.check_entity.return_value = allowed
+    user.permissions.access_all_entities.return_value = all_entities
     request = Mock(query=MultiDict(params))
     request.get.side_effect = {KEY_HASS_USER: None if anonymous else user}.get
     return request, user
@@ -38,13 +41,33 @@ def test_entity_permissions(params, entity_id):
     user.permissions.check_entity.assert_called_once_with(entity_id, POLICY_READ)
 
 
+@pytest.mark.parametrize("params", [{"url": "front"}, {"poster": "front"}])
+def test_stream_name_permissions(params):
+    request, user = make_request(params)
+    check_request_permissions(request)
+    user.permissions.access_all_entities.assert_called_once_with(POLICY_READ)
+
+    # a stream name can't be mapped to an entity
+    request, _ = make_request(params, all_entities=False)
+    with pytest.raises(HTTPForbidden):
+        check_request_permissions(request)
+
+
 @pytest.mark.parametrize("params", [
     {},
-    {"url": "front"},
+    {"url": ""},
+    {"url": "rtsp://example.invalid/front"},
+    {"url": "exec:echo"},
+    {"url": "ffmpeg:front#video=h264"},
+    {"url": "{{ states('sensor.example') }}"},
+    {"url": "{% if true %}front{% endif %}"},
+    {"url": "front", "server": "http://example.invalid/"},
+    {"url": "front", "poster": "camera.front"},
+    {"poster": "http://example.invalid/front.jpg"},
     {"entity": "camera.front", "server": "http://example.invalid/"},
     {"entity": "camera.front", "url": ""},
     {"entity": "image.front"},
-    {"poster": "front"},
+    {"poster": ""},
     {"poster": "{{ states('sensor.example') }}"},
     {"poster": "camera.{{ 'front' }}"},
     [("entity", "camera.front"), ("entity", "camera.other")],

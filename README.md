@@ -102,7 +102,7 @@ type: custom:webrtc-camera
 entity: camera.generic_stream
 ```
 
-Use a stream name from your go2rtc configuration (administrators only):
+Use a stream name from your go2rtc configuration:
 
 ```yaml
 type: custom:webrtc-camera
@@ -125,12 +125,15 @@ Authenticated, active Home Assistant users can use the card subject to their per
 | `entity: camera.*` | Requires read permission for the camera entity |
 | `poster: camera.*` or `image.*` | Requires read permission for the corresponding entity |
 | `poster`: static image or direct HTTP(S) URL | Loaded by the browser; the image must be accessible to it |
-| `url`: direct source or go2rtc stream name | Administrators only |
-| `poster`: go2rtc stream name | Administrators only |
+| `url`: go2rtc stream name | Requires read access to all entities (default for Home Assistant users) |
+| `poster`: go2rtc stream name | Requires read access to all entities |
+| `url`: direct source (`rtsp:`, `ffmpeg:`, etc.) | Administrators only |
 | `server`: custom go2rtc server | Administrators only |
 | Server-side Jinja2 templates | Administrators only |
 
-For shared dashboards, use `entity` and, if needed, a permitted camera or image entity as `poster`. Do not use a raw `url`, a custom `server`, or server-side templates for non-admin viewers. For administrators, a configured go2rtc stream name avoids embedding camera credentials in the dashboard configuration.
+For shared dashboards, use `entity` or a configured go2rtc stream name. Do not use a direct source in `url`, a custom `server`, or server-side templates for non-admin viewers. A configured go2rtc stream name also avoids embedding camera credentials in the dashboard configuration.
+
+Stream names are not linked to Home Assistant entities: every user with read access to all entities can open any stream configured in go2rtc, including streams not shown on their dashboards. A name containing `:` or `{` is treated as a source or template and requires administrator access.
 
 The `webrtc.create_link` and `webrtc.dash_cast` actions require administrator access when called with a user context. Existing public embed links retain their expiration and open limits (see [Cast or share stream](#cast-or-share-stream)).
 
@@ -140,7 +143,7 @@ Specify `url`, `entity` or a non-empty `streams` list. When `streams` is specifi
 
 | Option | Default | Description |
 | --- | --- | --- |
-| `url` | - | Source URL supported by go2rtc, stream name or Jinja2 template (administrators only) |
+| `url` | - | go2rtc stream name, or a source URL or Jinja2 template (administrators only) |
 | `entity` | - | Home Assistant camera entity (requires read permission) |
 | `streams` | - | Non-empty list of selectable sources; see [Multiple streams](#multiple-streams) |
 | `mode` | `webrtc,mse,hls,mjpeg` | Comma-separated playback modes |
@@ -169,7 +172,7 @@ Supported playback modes: `webrtc`, `webrtc/tcp`, `mse`, `hls`, `mp4`, `mjpeg`. 
 - an HTTP(S) URL accessible to the browser
 - a local static image, e.g. `/local/camera.png` for `www/camera.png` in the Home Assistant configuration directory
 - a Home Assistant `camera.*` or `image.*` entity (requires read permission)
-- a go2rtc stream name (administrators only; resolved using the integration's go2rtc server)
+- a go2rtc stream name (resolved using the integration's go2rtc server)
 - a Jinja2 template rendering a camera or image entity ID or go2rtc stream name (administrators only)
 
 The `server` override applies to stream WebSocket connections. Stream-name posters and proxied HLS requests use the integration's configured server.
@@ -192,7 +195,7 @@ The live indicator shows `LIVE` when recent video frames have been detected and 
 
 ### Multiple streams
 
-Use a non-empty `streams` list to switch between camera sources (e.g. HD and SD). This example uses go2rtc stream names and requires administrator access:
+Use a non-empty `streams` list to switch between camera sources (e.g. HD and SD). This example uses go2rtc stream names:
 
 ```yaml
 type: custom:webrtc-camera
@@ -208,7 +211,7 @@ streams:
 
 | Stream option | Description |
 | --- | --- |
-| `url` | go2rtc source URL, stream name or Jinja2 template (administrators only) |
+| `url` | go2rtc stream name, or a source URL or Jinja2 template (administrators only) |
 | `entity` | Home Assistant camera entity ID (alternative to `url`; requires read permission) |
 | `name` | Optional display name; defaults to `S0`, `S1`, etc. |
 | `icon` | Optional icon displayed with `ui: true` |
@@ -222,7 +225,7 @@ Click the mode label to cycle through streams, or click the stream name or icon 
 
 **Per-stream playback and actions**
 
-For non-admin users, use permitted camera entities for all streams. Any configured action is still subject to Home Assistant permissions.
+For non-admin users, use camera entities or go2rtc stream names for all streams. Any configured action is still subject to Home Assistant permissions.
 
 ```yaml
 type: custom:webrtc-camera
@@ -428,7 +431,7 @@ Requirements:
 - WebRTC playback mode
 - a [secure browser context](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia) (normally HTTPS) and permission to access the microphone
 
-Add `microphone` to `media`. You can use two streams: one without a microphone and one with it. The following example uses a go2rtc stream name and requires administrator access:
+Add `microphone` to `media`. You can use two streams: one without a microphone and one with it. The following example uses a go2rtc stream name:
 
 ```yaml
 type: custom:webrtc-camera
@@ -487,7 +490,7 @@ The optional `volume_entity` links volume control to an existing `number` or `in
 | Problem | What to check |
 | --- | --- |
 | Custom element doesn't exist | Verify installation and integration setup, check dashboard resources, restart Home Assistant and refresh the browser. |
-| Works for admin but not another user / HTTP 403 | Check [access permissions](#access-permissions). Use permitted camera/image entities, not raw URLs, go2rtc stream names, custom servers or server-side templates. |
+| Works for admin but not another user / HTTP 403 | Check [access permissions](#access-permissions). Use permitted camera/image entities or go2rtc stream names, not direct sources, custom servers or server-side templates. |
 | Loading... / no video | Test the source directly in the go2rtc WebUI (if enabled and accessible); check the source URL, credentials and supported codecs. |
 | WebRTC doesn't work remotely | Check network connectivity and ICE candidates in go2rtc. Try `mode: mse` for comparison. See [issue #378](https://github.com/AlexxIT/WebRTC/issues/378) and the [go2rtc documentation](https://github.com/AlexxIT/go2rtc). |
 | No audio | Check the source audio codec, active playback mode, `media`, mute state and browser autoplay restrictions. |

@@ -244,13 +244,21 @@ def check_request_permissions(request: web.Request):
     if user.is_admin:
         return
 
-    # Arbitrary go2rtc sources and servers cannot be mapped to HA permissions.
-    if "url" in params or "server" in params:
+    # Custom servers cannot be mapped to HA permissions.
+    if "server" in params:
         raise HTTPForbidden()
 
     if "poster" in params:
+        if "url" in params:
+            raise HTTPForbidden()
         entity_id = params["poster"]
         domains = ("camera.", "image.")
+        if not entity_id.startswith(domains):
+            return check_stream_name(user, entity_id)
+    elif "url" in params:
+        if "entity" in params:
+            raise HTTPForbidden()
+        return check_stream_name(user, params["url"])
     else:
         entity_id = params.get("entity", "")
         domains = ("camera.",)
@@ -266,6 +274,20 @@ def check_request_permissions(request: web.Request):
         raise HTTPForbidden() from None
 
     if not user.permissions.check_entity(entity_id, POLICY_READ):
+        raise HTTPForbidden()
+
+
+def check_stream_name(user, name: str):
+    """Allow a non-admin to open a stream already configured in go2rtc."""
+    # go2rtc creates a new stream only from a `scheme:...` source, so a name
+    # without a colon can only reach existing streams. Braces would be rendered
+    # as a Jinja2 template by Home Assistant.
+    if not name or ":" in name or "{" in name:
+        raise HTTPForbidden()
+
+    # A stream name can't be mapped to an entity, so users with restricted
+    # entity access are not allowed to use it.
+    if not user.permissions.access_all_entities(POLICY_READ):
         raise HTTPForbidden()
 
 

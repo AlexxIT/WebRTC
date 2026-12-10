@@ -21,10 +21,14 @@ from custom_components import webrtc
     (GROUP_ID_READ_ONLY, {"entities": {"all": {"read": True}}}, True),
     ("restricted", {"entities": {"entity_ids": {"camera.other": True}}}, False),
 ])
-def test_signed_camera_websocket(monkeypatch, group_id, policy, allowed):
+@pytest.mark.parametrize("param", ["entity", "url"])
+def test_signed_camera_websocket(monkeypatch, group_id, policy, allowed, param):
     async def run():
         entity = "camera.bramyfrigata_2"
         source = "rtsp://example.invalid/front"
+        # `url` is a stream name from the go2rtc config
+        value = entity if param == "entity" else "BABY_MONITOR_SUB"
+        expected = {"src": source, "name": entity} if param == "entity" else {"src": value}
         user = User(
             name="Viewer",
             is_active=True,
@@ -85,7 +89,7 @@ def test_signed_camera_websocket(monkeypatch, group_id, policy, allowed):
                 connection.async_handle({
                     "id": 1,
                     "type": "auth/sign_path",
-                    "path": f"/api/webrtc/ws?entity={entity}",
+                    "path": f"/api/webrtc/ws?{param}={value}",
                 })
                 assert len(messages) == 1
                 result = messages[0]
@@ -98,10 +102,9 @@ def test_signed_camera_websocket(monkeypatch, group_id, policy, allowed):
 
             if allowed:
                 async with client.ws_connect(path) as ws:
-                    assert await ws.receive_json(timeout=5) == {
-                        "src": source, "name": entity,
-                    }
-                get_source.assert_awaited_once_with(hass, entity)
+                    assert await ws.receive_json(timeout=5) == expected
+                if param == "entity":
+                    get_source.assert_awaited_once_with(hass, entity)
             else:
                 with pytest.raises(WSServerHandshakeError) as err:
                     await client.ws_connect(path)
