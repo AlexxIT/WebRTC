@@ -229,64 +229,95 @@ async def ws_poster(hass: HomeAssistant, params: dict) -> web.Response:
         return web.Response(body=body, content_type=r.content_type)
 
 
-def check_request_permissions(request: web.Request):
+def check_request_permissions(request: web.Request) -> None:
     """Use HA authentication and authorize the requested source."""
     user = request.get(KEY_HASS_USER)
     if user is None or not user.is_active:
         raise HTTPForbidden()
 
     params = request.query
+
     # Older HA versions canonicalize signed parameters into a dict.
     # Reject duplicates to avoid ambiguous interpretation of signed values.
     if len(params) != len(set(params)):
         raise HTTPForbidden()
 
+    # Administrators can use arbitrary sources, custom servers and templates.
     if user.is_admin:
         return
 
-    # Custom servers cannot be mapped to HA permissions.
+    # Non-admin users must use the go2rtc server configured by the
+    # integration administrator.
     if "server" in params:
         raise HTTPForbidden()
 
+    # Follow the same source selection rules as WebSocketView,
+    # ws_poster and ws_connect to authorize the actual requested source.
     if "poster" in params:
         if "url" in params:
             raise HTTPForbidden()
+
         entity_id = params["poster"]
         domains = ("camera.", "image.")
+
+        # A poster can reference either an HA entity or a go2rtc stream.
         if not entity_id.startswith(domains):
             return check_stream_name(user, entity_id)
+
     elif "url" in params:
+        # Reject ambiguous requests containing both source types.
         if "entity" in params:
             raise HTTPForbidden()
+
         return check_stream_name(user, params["url"])
+
     else:
         entity_id = params.get("entity", "")
         domains = ("camera.",)
 
+    # Only camera entities are supported as video sources.
+    # Posters can also reference image entities.
     if not entity_id.startswith(domains):
         raise HTTPForbidden()
 
-    # Only literal, canonical entity IDs; never render user-provided templates.
+    # Only literal, canonical entity IDs are allowed.
+    # Never render user-provided templates for non-admin users,
+    # because templates could access unauthorized entities or sources.
     try:
         if cv.entity_id(entity_id) != entity_id:
             raise HTTPForbidden()
     except vol.Invalid:
         raise HTTPForbidden() from None
 
+    # Delegate entity-level access control to Home Assistant.
     if not user.permissions.check_entity(entity_id, POLICY_READ):
         raise HTTPForbidden()
 
 
-def check_stream_name(user, name: str):
-    """Allow a non-admin to open a stream already configured in go2rtc."""
-    # go2rtc creates a new stream only from a `scheme:...` source, so a name
-    # without a colon can only reach existing streams. Braces would be rendered
-    # as a Jinja2 template by Home Assistant.
+def check_stream_name(user, name: str) -> None:
+    """Authorize access to an existing named go2rtc stream."""
+
+    # go2rtc resolves an existing stream by name before attempting
+    # to create a new stream from a source URL.
+    #
+    # Creating a new source requires a supported scheme followed by
+    # a colon (rtsp:, ffmpeg:, exec:, etc.). Rejecting colons prevents
+    # non-admin users from supplying arbitrary source URLs.
+    #
+    # Reject opening braces to prevent server-side Jinja2 rendering.
     if not name or ":" in name or "{" in name:
         raise HTTPForbidden()
 
-    # A stream name can't be mapped to an entity, so users with restricted
-    # entity access are not allowed to use it.
+    # go2rtc stream names have no reliable mapping to HA entity IDs.
+    # Entity-level permissions therefore cannot be enforced here.
+    #
+    # Allow named streams only to users with unrestricted entity read
+    # access. This includes standard HA users and read-only users,
+    # but excludes users with granular entity permissions.
+    #
+    # Such users can access any existing named stream on the configured
+    # go2rtc server, including dynamically created streams and streams
+    # not exposed as HA entities or displayed on their dashboards.
     if not user.permissions.access_all_entities(POLICY_READ):
         raise HTTPForbidden()
 
