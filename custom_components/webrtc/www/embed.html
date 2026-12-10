@@ -24,12 +24,22 @@
 <script type="module">
     import '/webrtc/webrtc-camera.js';
 
-    const config = {};
-    for (const [k, v] of new URLSearchParams(location.search)) {
-        if (v === 'true') config[k] = true;
-        else if (v === 'false') config[k] = false;
-        else config[k] = v;
+    // Only accept playback options from untrusted URL parameters.
+    const params = new URLSearchParams(location.search);
+    const config = {url: params.get('url')};
+
+    const mode = params.get('mode');
+    if (mode && mode.split(',').every(v => ['webrtc', 'webrtc/tcp', 'mse', 'hls', 'mp4', 'mjpeg'].includes(v))) {
+        config.mode = mode;
     }
+
+    const media = params.get('media');
+    if (media && media.split(',').every(v => ['video', 'audio', 'microphone'].includes(v))) {
+        config.media = media;
+    }
+
+    const muted = params.get('muted');
+    if (muted === 'true' || muted === 'false') config.muted = muted === 'true';
 
     const card = document.createElement('webrtc-camera');
     card.setConfig(config);
