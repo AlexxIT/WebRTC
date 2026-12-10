@@ -1,6 +1,7 @@
 import asyncio
 import os.path
 import platform
+from pathlib import Path
 
 import homeassistant.helpers.config_validation as cv
 import voluptuous as vol
@@ -42,7 +43,7 @@ class FlowHandler(ConfigFlow, domain=DOMAIN):
                     )
                 # create config file first time
                 config = self.hass.config.path("go2rtc.yaml")
-                if not os.path.isfile(config):
+                if not await self.hass.async_add_executor_job(os.path.isfile, config):
                     return await self.async_step_config(None)
 
             # check if go2rtc url from user input available
@@ -102,8 +103,9 @@ class FlowHandler(ConfigFlow, domain=DOMAIN):
                 config.setdefault("rtsp", {}).setdefault("password", pasw)
 
             if config:
-                with open(path, "w") as f:
-                    yaml.dump(config, f)
+                await self.hass.async_add_executor_job(
+                    Path(path).write_text, yaml.dump(config), "utf-8"
+                )
 
             return self.async_create_entry(title="WebRTC Camera", data={})
 
