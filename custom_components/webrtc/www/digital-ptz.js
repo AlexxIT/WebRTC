@@ -86,6 +86,7 @@ function startTouchPinchZoom({ containerEl, transform, render }) {
     let lastTouches = downEvent.touches;
     const onTouchMove = (moveEvent) => {
       const newTouches = moveEvent.touches;
+      if (newTouches.length !== 2) return;
       const oldCenter = getCenter(lastTouches);
       const newCenter = getCenter(newTouches);
       const dx = newCenter.x - oldCenter.x;
@@ -93,8 +94,9 @@ function startTouchPinchZoom({ containerEl, transform, render }) {
       transform.move(dx, dy);
       const oldSpread = getSpread(lastTouches);
       const newSpread = getSpread(newTouches);
-      const zoom = newSpread / oldSpread;
-      transform.zoomAtCoords(zoom, newCenter.x, newCenter.y);
+      if (oldSpread > 0 && newSpread > 0) {
+        transform.zoomAtCoords(newSpread / oldSpread, newCenter.x, newCenter.y);
+      }
       lastTouches = moveEvent.touches;
       render();
       preventScroll(moveEvent);
