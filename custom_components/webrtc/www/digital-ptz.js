@@ -186,6 +186,7 @@ function startGesturePan({ containerEl, transform, render }, type) {
   const onDown = (downEvt) => {
     let last = isTouchEvent(downEvt) ? downEvt.touches[0] : downEvt;
     const onMove = (moveEvt) => {
+      if (type === "mouse" && !(moveEvt.buttons & 1)) return onUp();
       if (isTouchEvent(moveEvt) && moveEvt.touches.length !== 1) return;
       const curr = isTouchEvent(moveEvt) ? moveEvt.touches[0] : moveEvt;
       transform.move(curr.pageX - last.pageX, curr.pageY - last.pageY);
@@ -194,8 +195,11 @@ function startGesturePan({ containerEl, transform, render }, type) {
       if (transform.scale !== 1) preventScroll(moveEvt);
     };
     containerEl.addEventListener(moveName, onMove);
-    const onUp = () => containerEl.removeEventListener(moveName, onMove);
-    window.addEventListener(upName, onUp, { once: true });
+    const onUp = () => {
+      containerEl.removeEventListener(moveName, onMove);
+      window.removeEventListener(upName, onUp, type === "mouse");
+    };
+    window.addEventListener(upName, onUp, { once: true, capture: type === "mouse" });
   };
   containerEl.addEventListener(downName, onDown);
   return () => containerEl.removeEventListener(downName, onDown);
