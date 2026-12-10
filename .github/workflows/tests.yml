@@ -1,0 +1,26 @@
+name: Python tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - python: '3.10'
+            homeassistant: '2023.2.0'
+            turbojpeg: '1.6.7'
+          - python: '3.14'
+            homeassistant: '2026.12.1'
+            turbojpeg: '1.8.3'
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install 'homeassistant==${{ matrix.homeassistant }}' pytest voluptuous 'PyTurboJPEG==${{ matrix.turbojpeg }}'
+      - run: python -m pytest -q

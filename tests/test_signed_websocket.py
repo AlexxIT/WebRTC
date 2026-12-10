@@ -137,6 +137,10 @@ def test_signed_camera_websocket(
 
             # A 403 for a restricted user must not be caused by a signature
             # issued for the wrong refresh token or an unknown user.
-            manager.async_get_refresh_token.assert_called_once_with(token.id)
+            lookup = manager.async_get_refresh_token
+            if isinstance(lookup, AsyncMock):
+                lookup.assert_awaited_once_with(token.id)
+            else:
+                lookup.assert_called_once_with(token.id)
 
     asyncio.run(run())
