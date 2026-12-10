@@ -291,6 +291,8 @@ Set `digital_ptz: false` to disable digital PTZ.
 
 Pan, tilt, zoom controls: [PTZ config examples](https://github.com/AlexxIT/WebRTC/wiki/PTZ-Config-Examples).
 
+Override individual PTZ icons using `icon_left`, `icon_right`, `icon_up`, `icon_down`, `icon_zoom_in`, `icon_zoom_out` or `icon_home` inside `ptz`. For example, `icon_home: mdi:crosshairs-gps`.
+
 **Shortcuts**
 
 ```yaml

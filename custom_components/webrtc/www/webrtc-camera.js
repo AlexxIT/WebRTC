@@ -544,6 +544,10 @@ class WebRTCCamera extends VideoRTC {
             this.hass.callService(domain, service, data).catch(console.warn);
         };
         const ptz = this.querySelector('.ptz');
+        for (const icon of ptz.querySelectorAll('ha-icon')) {
+            const value = this.config.ptz['icon_' + icon.className];
+            if (value) icon.setAttribute('icon', value);
+        }
         for (const [start, end] of [['touchstart', 'touchend'], ['mousedown', 'mouseup']]) {
             ptz.addEventListener(start, startEvt => {
                 const {className} = startEvt.target;
