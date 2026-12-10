@@ -704,7 +704,7 @@ class WebRTCCamera extends VideoRTC {
         let requestFullscreen = () => this.requestFullscreen();
         if (this.requestFullscreen) {
             this.listenUI(this, 'fullscreenchange', () => {
-                fullscreen.icon = document.fullscreenElement ? 'mdi:fullscreen-exit' : 'mdi:fullscreen';
+                fullscreen.icon = this.getRootNode().fullscreenElement === this ? 'mdi:fullscreen-exit' : 'mdi:fullscreen';
             });
         } else if (video.webkitEnterFullscreen) {
             requestFullscreen = () => new Promise((resolve, reject) => {
@@ -757,10 +757,12 @@ class WebRTCCamera extends VideoRTC {
                 this.play();
             } else if (icon === 'mdi:volume-mute' || icon === 'mdi:volume-high') {
                 video.muted = !video.muted;
-            } else if (icon === 'mdi:fullscreen') {
-                requestFullscreen().catch(console.warn);
-            } else if (icon === 'mdi:fullscreen-exit') {
-                document.exitFullscreen().catch(console.warn);
+            } else if (icon === 'mdi:fullscreen' || icon === 'mdi:fullscreen-exit') {
+                if (this.getRootNode().fullscreenElement === this) {
+                    document.exitFullscreen().catch(console.warn);
+                } else {
+                    requestFullscreen().catch(console.warn);
+                }
             } else if (icon === 'mdi:floppy') {
                 this.saveScreenshot();
             } else if (icon === 'mdi:picture-in-picture-bottom-right') {
