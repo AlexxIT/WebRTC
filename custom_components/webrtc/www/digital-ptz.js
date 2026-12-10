@@ -158,12 +158,14 @@ function startDoubleClickZoom({ containerEl, transform, render }) {
   let lastDown = 0;
   let clicks = 0;
   const onDown = (downEvent) => {
+    if (downEvent.button !== 0) return;
     const isFastClick = downEvent.timeStamp - lastDown < DBL_CLICK_MS;
     lastDown = downEvent.timeStamp;
     if (!isFastClick) clicks = 0;
     clicks++;
     if (clicks !== 2) return;
     const onUp = (upEvent) => {
+      if (upEvent.button !== 0) return;
       const isQuickRelease = upEvent.timeStamp - lastDown < DBL_CLICK_MS;
       const dist = Math.hypot(
         upEvent.pageX - downEvent.pageX,
@@ -186,6 +188,7 @@ function startGesturePan({ containerEl, transform, render }, type) {
       : ["touchstart", "touchmove", "touchend"];
   const isTouchEvent = ev => 'TouchEvent' in window && ev instanceof TouchEvent;
   const onDown = (downEvt) => {
+    if (type === "mouse" && downEvt.button !== 0) return;
     let last = isTouchEvent(downEvt) ? downEvt.touches[0] : downEvt;
     const onMove = (moveEvt) => {
       if (type === "mouse" && !(moveEvt.buttons & 1)) return onUp();
