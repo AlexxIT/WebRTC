@@ -83,8 +83,7 @@ class WebRTCCamera extends VideoRTC {
          * }} config
          */
         this.config = Object.assign({
-            mode: config.mse === false ? 'webrtc' : config.webrtc === false ? 'mse' : this.mode,
-            media: this.media,
+            mode: config.mse === false ? 'webrtc' : config.webrtc === false ? 'mse' : undefined,
             streams: [{url: config.url, entity: config.entity}],
             poster_remote: config.poster && (config.poster.indexOf('://') > 0 || config.poster.charAt(0) === '/'),
         }, config);
