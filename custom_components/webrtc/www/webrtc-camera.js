@@ -413,22 +413,20 @@ class WebRTCCamera extends VideoRTC {
     }
 
     renderPTZ() {
-        if (!this.config.ptz || !this.config.ptz.service) return;
+        if (!this.config.ptz) return;
 
+        const hasAction = path => this.config.ptz['service_' + path] ||
+            (this.config.ptz.service && this.config.ptz['data_' + path]);
         let hasMove = false;
         let hasZoom = false;
         let hasHome = false;
-        for (const prefix of ['', '_start', '_end', '_long']) {
-            hasMove = hasMove || this.config.ptz['data' + prefix + '_right'];
-            hasMove = hasMove || this.config.ptz['data' + prefix + '_left'];
-            hasMove = hasMove || this.config.ptz['data' + prefix + '_up'];
-            hasMove = hasMove || this.config.ptz['data' + prefix + '_down'];
-
-            hasZoom = hasZoom || this.config.ptz['data' + prefix + '_zoom_in'];
-            hasZoom = hasZoom || this.config.ptz['data' + prefix + '_zoom_out'];
-
-            hasHome = hasHome || this.config.ptz['data' + prefix + '_home'];
+        for (const prefix of ['', 'start_', 'end_', 'long_']) {
+            hasMove = hasMove || hasAction(prefix + 'right') || hasAction(prefix + 'left') ||
+                hasAction(prefix + 'up') || hasAction(prefix + 'down');
+            hasZoom = hasZoom || hasAction(prefix + 'zoom_in') || hasAction(prefix + 'zoom_out');
+            hasHome = hasHome || hasAction(prefix + 'home');
         }
+        if (!hasMove && !hasZoom && !hasHome) return;
 
         const opacity = parseFloat(this.config.ptz.opacity);
         const card = this.querySelector('.card');
@@ -537,11 +535,11 @@ class WebRTCCamera extends VideoRTC {
 
         const template = JSON.stringify(this.config.ptz);
         const handle = path => {
-            if (!this.config.ptz['data_' + path]) return;
+            if (!hasAction(path)) return;
             const states = this.hass ? this.hass.states : undefined;
             const config = template.indexOf('${') < 0 ? this.config.ptz : JSON.parse(eval('`' + template + '`'));
-            const [domain, service] = config.service.split('.', 2);
-            const data = config['data_' + path];
+            const [domain, service] = (config['service_' + path] || config.service).split('.', 2);
+            const data = config['data_' + path] || {};
             this.hass.callService(domain, service, data).catch(console.warn);
         };
         const ptz = this.querySelector('.ptz');
