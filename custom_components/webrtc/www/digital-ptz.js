@@ -257,18 +257,18 @@ class Transform {
         this.y = loaded.y;
         this.scale = loaded.scale;
       } catch (e) {
-        delete localStorage[persist_key];
+        // Storage may be unavailable or contain invalid data.
       }
     };
     this.persistTransform = () => {
       const { persist_key, persist } = this.settings;
       if (!persist) return;
       const { x, y, scale } = this;
-      localStorage[persist_key] = JSON.stringify({
-        x,
-        y,
-        scale,
-      });
+      try {
+        localStorage[persist_key] = JSON.stringify({ x, y, scale });
+      } catch (e) {
+        // Storage may be unavailable or full.
+      }
     };
     this.settings = Object.assign(Object.assign({}, settings), {
       persist_key: PERSIST_KEY_PREFIX + settings.persist_key,
