@@ -71,8 +71,8 @@ const preventScroll = (e) => {
   e.stopImmediatePropagation();
 };
 const getCenter = (touches) => ({
-  x: (touches[0].pageX + touches[1].pageX) / 2,
-  y: (touches[0].pageY + touches[1].pageY) / 2,
+  x: (touches[0].clientX + touches[1].clientX) / 2,
+  y: (touches[0].clientY + touches[1].clientY) / 2,
 });
 const getSpread = (touches) =>
   Math.hypot(
@@ -145,7 +145,7 @@ function startTouchTapDragZoom({ containerEl, transform, render }) {
 function startMouseWheel({ containerEl, transform, render }) {
   const onWheel = (e) => {
     const zoom = 1 - e.deltaY / 1000;
-    transform.zoomAtCoords(zoom, e.pageX, e.pageY);
+    transform.zoomAtCoords(zoom, e.clientX, e.clientY);
     render();
     preventScroll(e);
   };
@@ -169,7 +169,7 @@ function startDoubleClickZoom({ containerEl, transform, render }) {
       );
       if (!isQuickRelease || dist > 20) return;
       const zoom = transform.scale == 1 ? 2 : 0.01;
-      transform.zoomAtCoords(zoom, upEvent.pageX, upEvent.pageY);
+      transform.zoomAtCoords(zoom, upEvent.clientX, upEvent.clientY);
       render(true);
     };
     window.addEventListener("mouseup", onUp, { once: true });
@@ -278,6 +278,7 @@ class Transform {
       // The card will get size shortly and the size observer will call this function again.
       return;
     }
+    this.containerEl = containerEl;
     this.containerRect = containerRect;
     const transformed = getTransformedDimensions(videoEl);
     if (!transformed) {
@@ -330,17 +331,15 @@ class Transform {
     this.scale *= zoom;
     this.scale = clamp(this.scale, 1, MAX_ZOOM);
     zoom = this.scale / oldScale;
-    x = x - this.containerRect.x - this.containerRect.width / 2;
-    y = y - this.containerRect.y - this.containerRect.height / 2;
+    const rect = this.containerEl.getBoundingClientRect();
+    x = x === undefined ? 0 : x - rect.x - rect.width / 2;
+    y = y === undefined ? 0 : y - rect.y - rect.height / 2;
     const dx = x - this.x * this.videoRect.width;
     const dy = y - this.y * this.videoRect.height;
     this.move(dx * (1 - zoom), dy * (1 - zoom));
   }
   zoom(zoom) {
-    if (!this.containerRect || !this.videoRect) return;
-    const x = this.containerRect.width / 2;
-    const y = this.containerRect.height / 2;
-    this.zoomAtCoords(zoom, x, y);
+    this.zoomAtCoords(zoom);
   }
   render() {
     if (!this.videoRect) return "";
