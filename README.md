@@ -287,6 +287,23 @@ digital_ptz:
 
 Set `digital_ptz: false` to disable digital PTZ.
 
+<details>
+  <summary>Initial zoom and pan</summary>
+
+Use `scale` (1–10, default 1), `x` and `y` (default 0) to set the initial zoom and pan. Offsets are relative to the displayed video width and height; positive values move the image right and down. Both offsets are limited to ±(scale - 1) / 2.
+
+```yaml
+digital_ptz:
+  scale: 2
+  x: -0.5
+  y: 0.25
+  persist: false
+```
+
+With `persist: true`, previously saved positions take precedence. Set `persist: false` to use the configured position on every load, including different positions for cards using the same camera. Disable individual gestures if you want to keep a fixed view.
+
+</details>
+
 **Physical PTZ**
 
 Pan, tilt, zoom controls: [PTZ config examples](https://github.com/AlexxIT/WebRTC/wiki/PTZ-Config-Examples).

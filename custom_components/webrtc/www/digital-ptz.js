@@ -34,10 +34,7 @@ export class DigitalPTZ {
     this.transformEl = transformEl;
     this.videoEl = videoEl;
     this.options = Object.assign({}, DEFAULT_OPTIONS, options);
-    this.transform = new Transform({
-      persist_key: this.options.persist_key,
-      persist: this.options.persist,
-    });
+    this.transform = new Transform(this.options);
     const o = this.options;
     const gestureParam = {
       containerEl: this.containerEl,
@@ -239,9 +236,9 @@ function getTransformedDimensions(video) {
 }
 class Transform {
   constructor(settings) {
-    this.scale = 1;
-    this.x = 0;
-    this.y = 0;
+    this.scale = Number.isFinite(settings.scale) ? clamp(settings.scale, 1, MAX_ZOOM) : 1;
+    this.x = Number.isFinite(settings.x) ? settings.x : 0;
+    this.y = Number.isFinite(settings.y) ? settings.y : 0;
     this.loadPersistedTransform = () => {
       const { persist_key, persist } = this.settings;
       if (!persist) return;

@@ -73,6 +73,9 @@ class WebRTCCamera extends VideoRTC {
          *         touch_drag_pan: boolean,
          *         touch_tap_drag_zoom: boolean,
          *         persist: boolean|string,
+         *         scale: number,
+         *         x: number,
+         *         y: number,
          *     },
          *     ptz:{
          *         opacity: number|string,
