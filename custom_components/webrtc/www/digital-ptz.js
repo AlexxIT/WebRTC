@@ -216,7 +216,8 @@ function startMouseDragPan(params) {
 const PERSIST_KEY_PREFIX = "webrtc-digital-ptc:";
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
 function getTransformedDimensions(video) {
-  const { videoWidth, videoHeight } = video;
+  const videoWidth = video.videoWidth || (video.poster && video.clientWidth);
+  const videoHeight = video.videoHeight || (video.poster && video.clientHeight);
   if (!videoHeight || !videoWidth) return undefined;
   var transform = window.getComputedStyle(video).getPropertyValue("transform");
   const match = transform.match(/matrix\((.+)\)/);
