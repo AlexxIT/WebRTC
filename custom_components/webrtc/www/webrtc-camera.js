@@ -910,7 +910,16 @@ class WebRTCCamera extends VideoRTC {
 
         const video = this.video, badge = this.liveBadge;
         badge.hidden = false;
+        // Firefox counts no WebRTC frames in getVideoPlaybackQuality(), requestVideoFrameCallback does.
+        const rvfc = !!video.requestVideoFrameCallback;
+        let shown = 0, frameRequest = 0;
+        const onFrame = () => {
+            shown++;
+            frameRequest = video.requestVideoFrameCallback(onFrame);
+        };
+        if (rvfc) frameRequest = video.requestVideoFrameCallback(onFrame);
         const frames = () => {
+            if (rvfc) return shown;
             if (video.getVideoPlaybackQuality) {
                 const q = video.getVideoPlaybackQuality();
                 return q.totalVideoFrames - q.droppedVideoFrames;
@@ -974,6 +983,7 @@ class WebRTCCamera extends VideoRTC {
         this.liveMonitor = () => {
             clearInterval(timer);
             observer.disconnect();
+            if (rvfc) video.cancelVideoFrameCallback(frameRequest);
             statsPC = null;
             badge.hidden = true;
         };
