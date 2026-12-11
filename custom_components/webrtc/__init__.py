@@ -74,7 +74,7 @@ async def async_setup(hass: HomeAssistant, config: dict):
     await utils.init_resource(hass, "/webrtc/webrtc-camera.js", version)
 
     # 3. Serve html page
-    await utils.register_static_path(hass, "/webrtc/embed", str(path / "embed.html"))
+    hass.http.register_view(EmbedView(path / "embed.html"))
 
     # 4. Serve WebSocket API
     hass.http.register_view(WebSocketView)
@@ -458,6 +458,26 @@ def build_frontend(path: Path) -> tuple[bytes, str]:
     )
     version = sha256(content).hexdigest()[:8]
     return content, version
+
+
+class EmbedView(HomeAssistantView):
+    url = "/webrtc/embed"
+    name = "webrtc:embed"
+    requires_auth = False
+
+    def __init__(self, path: Path):
+        self.path = path
+
+    async def get(self, request: web.Request):
+        headers = {"Cache-Control": "no-store"}
+        link = LINKS.get(request.query.get("url"))
+        if link is None:
+            raise HTTPNotFound(text="Link not found or expired", headers=headers)
+        if link["ts"] and time.time() > link["ts"]:
+            raise HTTPGone(text="Link expired", headers=headers)
+        return web.FileResponse(self.path, headers=headers)
+
+    head = get
 
 
 class FrontendView(HomeAssistantView):
