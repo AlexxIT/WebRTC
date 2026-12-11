@@ -80,7 +80,7 @@ class WebRTCCamera extends VideoRTC {
          *     ptz:{
          *         opacity: number|string,
          *         service: string,
-         *         data_left, data_up, data_right, data_down, data_zoom_in, data_zoom_out, data_home
+         *         data_left, data_up, data_right, data_down, data_zoom_in, data_zoom_out, data_focus_in, data_focus_out, data_home
          *     },
          *     shortcuts:Array<{ name:string, icon:string }>,
          * }} config
@@ -421,14 +421,16 @@ class WebRTCCamera extends VideoRTC {
             (this.config.ptz.service && this.config.ptz['data_' + path]);
         let hasMove = false;
         let hasZoom = false;
+        let hasFocus = false;
         let hasHome = false;
         for (const prefix of ['', 'start_', 'end_', 'long_']) {
             hasMove = hasMove || hasAction(prefix + 'right') || hasAction(prefix + 'left') ||
                 hasAction(prefix + 'up') || hasAction(prefix + 'down');
             hasZoom = hasZoom || hasAction(prefix + 'zoom_in') || hasAction(prefix + 'zoom_out');
+            hasFocus = hasFocus || hasAction(prefix + 'focus_in') || hasAction(prefix + 'focus_out');
             hasHome = hasHome || hasAction(prefix + 'home');
         }
-        if (!hasMove && !hasZoom && !hasHome) return;
+        if (!hasMove && !hasZoom && !hasFocus && !hasHome) return;
 
         const opacity = parseFloat(this.config.ptz.opacity);
         const card = this.querySelector('.card');
@@ -456,13 +458,18 @@ class WebRTCCamera extends VideoRTC {
                     height: 80px;
                     display: ${hasMove ? 'block' : 'none'};
                 }
-                .ptz-zoom {
+                .ptz-zoom, .ptz-focus {
                     position: relative;
                     width: 80px;
                     height: 40px;
                     background-color: rgba(0, 0, 0, 0.3);
                     border-radius: 4px;
+                }
+                .ptz-zoom {
                     display: ${hasZoom ? 'block' : 'none'};
+                }
+                .ptz-focus {
+                    display: ${hasFocus ? 'block' : 'none'};
                 }
                 .ptz-home {
                     position: relative;
@@ -497,13 +504,13 @@ class WebRTCCamera extends VideoRTC {
                     top: 50%;
                     transform: translateY(-50%);
                 }
-                .zoom_out {
+                .zoom_out, .focus_out {
                     position: absolute;
                     left: 5px;
                     top: 50%;
                     transform: translateY(-50%);
                 }
-                .zoom_in {
+                .zoom_in, .focus_in {
                     position: absolute;
                     right: 5px;
                     top: 50%;
@@ -528,6 +535,10 @@ class WebRTCCamera extends VideoRTC {
                 <div class="ptz-zoom">
                     <ha-icon class="zoom_in" icon="mdi:plus"></ha-icon>
                     <ha-icon class="zoom_out" icon="mdi:minus"></ha-icon>
+                </div>
+                <div class="ptz-focus">
+                    <ha-icon class="focus_in" icon="mdi:arrow-collapse-horizontal" title="Focus in"></ha-icon>
+                    <ha-icon class="focus_out" icon="mdi:arrow-expand-horizontal" title="Focus out"></ha-icon>
                 </div>
                 <div class="ptz-home">
                     <ha-icon class="home" icon="mdi:home"></ha-icon>

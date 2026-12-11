@@ -306,11 +306,11 @@ With `persist: true`, previously saved positions take precedence. Set `persist: 
 
 **Physical PTZ**
 
-Pan, tilt, zoom controls: [PTZ config examples](https://github.com/AlexxIT/WebRTC/wiki/PTZ-Config-Examples).
+Pan, tilt, zoom and focus controls: [PTZ config examples](https://github.com/AlexxIT/WebRTC/wiki/PTZ-Config-Examples).
 
-Override individual PTZ icons using `icon_left`, `icon_right`, `icon_up`, `icon_down`, `icon_zoom_in`, `icon_zoom_out` or `icon_home` inside `ptz`. For example, `icon_home: mdi:crosshairs-gps`.
+Override individual PTZ icons using `icon_left`, `icon_right`, `icon_up`, `icon_down`, `icon_zoom_in`, `icon_zoom_out`, `icon_focus_in`, `icon_focus_out` or `icon_home` inside `ptz`. For example, `icon_home: mdi:crosshairs-gps`.
 
-Use `service_left`, `service_right`, `service_up`, `service_down`, `service_zoom_in`, `service_zoom_out` or `service_home` to override the shared `service` for individual buttons. The same `start_`, `end_` and `long_` prefixes as for `data_*` are supported (for example, `service_start_left`). With an individual service, the corresponding `data_*` is optional.
+Use `service_left`, `service_right`, `service_up`, `service_down`, `service_zoom_in`, `service_zoom_out`, `service_focus_in`, `service_focus_out` or `service_home` to override the shared `service` for individual buttons. The same `start_`, `end_` and `long_` prefixes as for `data_*` are supported (for example, `service_start_left`). With an individual service, the corresponding `data_*` is optional.
 
 ```yaml
 ptz:
