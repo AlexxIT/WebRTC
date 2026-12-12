@@ -1,0 +1,100 @@
+{
+  "config": {
+    "abort": {
+      "arch": "Arquitetura de sistema operacional não suportada: {uname}",
+      "single_instance_allowed": "Já configurado. Só é possível uma única configuração."
+    },
+    "error": {
+      "connect": "Não foi possível conectar ao servidor go2rtc"
+    },
+    "step": {
+      "user": {
+        "title": "URL do go2rtc",
+        "description": "Selecione a versão do servidor de streaming [go2rtc]({go2rtc_url}):\n1. Deixe em branco para usar o go2rtc embutido (*usuários básicos*)\n2. Informe `{local_url}` se você instalou o add-on [go2rtc]({go2rtc_addon_url}) ou [Frigate 12+]({frigate_url}) (*usuários avançados*)\n3. Informe um endereço personalizado se o go2rtc estiver instalado em outro servidor (*usuários experientes*)",
+        "data": {
+          "url": "URL"
+        }
+      },
+      "config": {
+        "title": "Configuração do go2rtc",
+        "description": "Caminho: `{path}`",
+        "data": {
+          "api": "WebUI pública na porta 1984",
+          "rtsp": "RTSP público na porta 8554",
+          "username": "Usuário público (Web e RTSP)",
+          "password": "Senha pública (Web e RTSP)"
+        }
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "WebRTC Camera",
+        "description": "Atenção: estas opções reduzem a segurança. URLs arbitrárias podem expor serviços internos e templates e, dependendo da configuração do go2rtc, permitir a execução de comandos. Servidores personalizados podem receber as URLs das câmeras, incluindo credenciais, e acessar serviços internos. Ative somente para usuários de confiança.",
+        "data": {
+          "allow_unsafe_urls": "Permitir URLs arbitrárias de stream e de pôster para usuários não administradores",
+          "allow_unsafe_server": "Permitir servidores go2rtc personalizados para usuários não administradores"
+        }
+      }
+    }
+  },
+  "services": {
+    "create_link": {
+      "name": "Criar link",
+      "description": "Cria um link temporário ou permanente para um stream (informe `url` ou `entity`)",
+      "fields": {
+        "link_id": {
+          "name": "ID do link",
+          "description": "Crie um ID aleatório ou permanente para o seu link"
+        },
+        "url": {
+          "name": "URL",
+          "description": "Link para o stream RTSP"
+        },
+        "entity": {
+          "name": "Entidade",
+          "description": "entity_id da câmera"
+        },
+        "open_limit": {
+          "name": "Limite de aberturas",
+          "description": "Quantas vezes o link pode ser aberto (0 - sem limite)"
+        },
+        "time_to_live": {
+          "name": "Tempo de vida",
+          "description": "Por quantos segundos o link ficará ativo (0 - sem limite)"
+        }
+      }
+    },
+    "dash_cast": {
+      "name": "DashCast",
+      "description": "Transmite o stream para um dispositivo Chromecast pelo aplicativo DashCast",
+      "fields": {
+        "entity_id": {
+          "name": "Entidade de mídia",
+          "description": "entity_id do media player"
+        },
+        "url": {
+          "name": "URL",
+          "description": "Link para o stream RTSP"
+        },
+        "entity": {
+          "name": "Entidade",
+          "description": "entity_id da câmera"
+        },
+        "extra": {
+          "name": "Extra",
+          "description": "Parâmetros adicionais do card"
+        },
+        "force": {
+          "name": "Forçar",
+          "description": "Força a reinicialização do aplicativo DashCast"
+        },
+        "hass_url": {
+          "name": "URL do Hass",
+          "description": "URL base manual do servidor Hass"
+        }
+      }
+    }
+  }
+}
