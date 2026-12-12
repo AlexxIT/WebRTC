@@ -171,9 +171,9 @@ class WebRTCCamera extends VideoRTC {
         this.startLiveIndicator();
     }
 
-    disconnectedCallback() {
+    disconnectedCallback(immediately = false) {
         this.stopLiveIndicator();
-        super.disconnectedCallback();
+        super.disconnectedCallback(immediately);
     }
 
     ondisconnect() {
