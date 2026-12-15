@@ -24,12 +24,13 @@ from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.helpers.template import Template
 
 from . import utils
-from .utils import DOMAIN, Server
+from .utils import DATA_GO2RTC_VERIFY_SSL, DOMAIN, Server
 
 _LOGGER = logging.getLogger(__name__)
 
 CONF_ALLOW_UNSAFE_URLS = "allow_unsafe_urls"
 CONF_ALLOW_UNSAFE_SERVER = "allow_unsafe_server"
+CONF_IGNORE_SSL_VERIFICATION = "ignore_ssl_verification"
 
 CREATE_LINK_SCHEMA = vol.Schema(
     {
@@ -149,22 +150,30 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry):
         hass.data[DOMAIN] = go_url
 
     # Apply options after successful setup and keep them up to date.
-    WebSocketView.set_options(entry.options)
+    _apply_options(hass, entry.options)
     entry.async_on_unload(entry.add_update_listener(async_update_options))
 
     return True
 
 
+def _apply_options(hass: HomeAssistant, options):
+    hass.data[DATA_GO2RTC_VERIFY_SSL] = not options.get(
+        CONF_IGNORE_SSL_VERIFICATION, False
+    )
+    WebSocketView.set_options(options)
+
+
 async def async_update_options(hass: HomeAssistant, entry: ConfigEntry):
     # Ignore pending updates from an entry that is no longer loaded.
     if entry.state is ConfigEntryState.LOADED:
-        WebSocketView.set_options(entry.options)
+        _apply_options(hass, entry.options)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry):
     server = hass.data[DOMAIN]
     if isinstance(server, Server):
         server.stop()
+    hass.data.pop(DATA_GO2RTC_VERIFY_SSL, None)
     WebSocketView.set_options({})
     return True
 
@@ -236,7 +245,9 @@ async def ws_poster(hass: HomeAssistant, params: dict) -> web.Response:
     url = "http://localhost:1984/" if isinstance(entry, Server) else entry
     url = urljoin(url, "api/frame.jpeg") + "?" + urlencode({"src": poster})
 
-    async with async_get_clientsession(hass).get(url) as r:
+    async with async_get_clientsession(hass).get(
+        url, ssl=utils.verify_go2rtc_ssl(hass)
+    ) as r:
         body = await r.read()
         return web.Response(body=body, status=r.status, content_type=r.content_type)
 
@@ -397,6 +408,7 @@ class WebSocketView(HomeAssistantView):
             # https://www.nginx.com/resources/wiki/start/topics/examples/forwarded/
             async with async_get_clientsession(hass).ws_connect(
                 url,
+                ssl=utils.verify_go2rtc_ssl(hass),
                 autoclose=False,
                 autoping=False,
                 headers={
@@ -443,7 +455,9 @@ class HLSView(HomeAssistantView):
         url = "http://localhost:1984/" if isinstance(entry, Server) else entry
         url = urljoin(url, "api/hls/" + filename) + "?" + request.query_string
 
-        async with async_get_clientsession(hass).get(url) as r:
+        async with async_get_clientsession(hass).get(
+            url, ssl=utils.verify_go2rtc_ssl(hass)
+        ) as r:
             if not r.ok:
                 raise HTTPNotFound()
 

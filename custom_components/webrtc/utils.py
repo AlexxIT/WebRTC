@@ -23,6 +23,7 @@ from homeassistant.helpers.entity_component import DATA_INSTANCES
 _LOGGER = logging.getLogger(__name__)
 
 DOMAIN = "webrtc"
+DATA_GO2RTC_VERIFY_SSL = "webrtc_go2rtc_verify_ssl"
 
 BINARY_VERSION = "1.10.0"
 
@@ -218,10 +219,16 @@ def dash_cast(hass: HomeAssistant, entities: list, url: str, force: bool):
         _LOGGER.error(f"Can't DashCast to {entities}", exc_info=e)
 
 
-async def check_go2rtc(hass: HomeAssistant, url: str = DEFAULT_URL) -> Optional[str]:
+def verify_go2rtc_ssl(hass: HomeAssistant) -> bool:
+    return hass.data.get(DATA_GO2RTC_VERIFY_SSL, True)
+
+
+async def check_go2rtc(
+    hass: HomeAssistant, url: str = DEFAULT_URL, *, verify_ssl: bool = True
+) -> Optional[str]:
     session = async_get_clientsession(hass)
     try:
-        async with session.head(url, timeout=2, allow_redirects=False) as r:
+        async with session.head(url, timeout=2, allow_redirects=False, ssl=verify_ssl) as r:
             return url if r.status < 300 else None
     except Exception:
         return None

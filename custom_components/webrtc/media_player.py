@@ -132,6 +132,7 @@ class WebRTCPlayer(MediaPlayerEntity):
 
         async with async_get_clientsession(self.hass).post(
             utils.api_streams(self.hass),
+            ssl=utils.verify_go2rtc_ssl(self.hass),
             params={
                 "dst": self.unique_id,
                 "src": f"ffmpeg:{media_id}#audio={self.audio}{media_type}",
@@ -144,6 +145,7 @@ class WebRTCPlayer(MediaPlayerEntity):
     async def async_media_stop(self) -> None:
         async with async_get_clientsession(self.hass).post(
             utils.api_streams(self.hass),
+            ssl=utils.verify_go2rtc_ssl(self.hass),
             params={"dst": self.unique_id, "src": ""},
             timeout=3,
         ) as r:
@@ -153,7 +155,10 @@ class WebRTCPlayer(MediaPlayerEntity):
     async def async_update(self):
         try:
             async with async_get_clientsession(self.hass).get(
-                utils.api_streams(self.hass), params={"src": self.unique_id}, timeout=9
+                utils.api_streams(self.hass),
+                ssl=utils.verify_go2rtc_ssl(self.hass),
+                params={"src": self.unique_id},
+                timeout=9,
             ) as r:
                 self._attr_available = r.ok
                 resp = await r.json(content_type=None)
