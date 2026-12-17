@@ -341,6 +341,23 @@ ptz:
   home_preset: 1  # optional
 ```
 
+**PTZ joystick**
+
+`ui: joystick` replaces the arrow pad with a thumb joystick (`ui: arrows`, the arrow pad, is the default). The angle picks the direction, the distance from the center the speed: each entry of `speeds` is a band. Only the thumb shows until it is touched; then rings mark the edges between the bands, out to twice the size of the pad, and past the last ring it is the fastest speed. The rings are fitted to the card, so the outermost one ends at its nearest edge. It uses the same actions as the arrow pad: `start_<direction>` when a move starts and `end_<direction>` when it stops (a direction with only a plain `<direction>` action gets it every `repeat` ms while held, 500 by default). `${speed}` in an action is the speed of the current band. Diagonals `up_left`, `up_right`, `down_left` and `down_right` are used when any of them has an action; otherwise the joystick has 4 directions. A new speed in the same direction ends the move and starts it again.
+
+```yaml
+ptz:
+  ui: joystick
+  speeds: [1, 3, 5, 8]  # optional, one band without it
+  service: my_camera.move
+  data_start_up:
+    direction: up
+    speed: ${speed}
+  data_end_up:
+    direction: stop
+  # ... the same for down, left, right and, optionally, the diagonals
+```
+
 **Shortcuts**
 
 ```yaml
