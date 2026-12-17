@@ -80,6 +80,9 @@ class WebRTCCamera extends VideoRTC {
          *     ptz:{
          *         opacity: number|string,
          *         service: string,
+         *         preset: 'icsee'|'carecam'|'onvif',
+         *         speed: number,
+         *         ui: 'arrows'|'joystick', // default arrows
          *         data_left, data_up, data_right, data_down, data_zoom_in, data_zoom_out, data_focus_in, data_focus_out, data_home
          *     },
          *     shortcuts:Array<{ name:string, icon:string }>,
@@ -416,30 +419,39 @@ class WebRTCCamera extends VideoRTC {
 
     renderPTZ() {
         if (!this.config.ptz) return;
+        const ptzConfig = WebRTCCamera.ptzConfig(this.config.ptz);
+        const joystick = ptzConfig.ui === 'joystick';
 
-        const hasAction = path => this.config.ptz['service_' + path] ||
-            (this.config.ptz.service && this.config.ptz['data_' + path]);
+        const hasAction = path => ptzConfig['service_' + path] ||
+            (ptzConfig.service && ptzConfig['data_' + path]);
         let hasMove = false;
         let hasZoom = false;
         let hasFocus = false;
         let hasHome = false;
         for (const prefix of ['', 'start_', 'end_', 'long_']) {
-            hasMove = hasMove || hasAction(prefix + 'right') || hasAction(prefix + 'left') ||
-                hasAction(prefix + 'up') || hasAction(prefix + 'down');
+            hasMove = hasMove || WebRTCCamera.PTZ_DIRECTIONS.some(dir => hasAction(prefix + dir));
             hasZoom = hasZoom || hasAction(prefix + 'zoom_in') || hasAction(prefix + 'zoom_out');
             hasFocus = hasFocus || hasAction(prefix + 'focus_in') || hasAction(prefix + 'focus_out');
             hasHome = hasHome || hasAction(prefix + 'home');
         }
         if (!hasMove && !hasZoom && !hasFocus && !hasHome) return;
 
-        const opacity = parseFloat(this.config.ptz.opacity);
+        // Joystick speed bands: the distance from the center picks one of `speeds`, in equal bands; each band's
+        // outer edge is a ring on the joystick. Without `speeds` there is one band, at `speed` (1 without it).
+        const MIN_PX = 4; // how far the thumb must move to give a stable angle
+        const speedList = Array.isArray(ptzConfig.speeds) && ptzConfig.speeds.length ?
+            ptzConfig.speeds : [ptzConfig.speed !== undefined ? ptzConfig.speed : 1];
+        const speeds = speedList.map((speed, i) => ({speed, to: (i + 1) / speedList.length}));
+
+        const opacity = parseFloat(ptzConfig.opacity);
         const card = this.querySelector('.card');
         card.insertAdjacentHTML('beforebegin', `
             <style>
                 .ptz {
                     position: absolute;
                     top: 50%;
-                    right: 10px;
+                    /* the joystick's speed rings need room past the pad */
+                    right: ${joystick ? 40 : 10}px;
                     transform: translateY(-50%);
                     display: flex;
                     flex-direction: column;
@@ -456,7 +468,67 @@ class WebRTCCamera extends VideoRTC {
                     border-radius: 50%;
                     width: 80px;
                     height: 80px;
-                    display: ${hasMove ? 'block' : 'none'};
+                    display: ${hasMove ? (joystick ? 'grid' : 'block') : 'none'};
+                }
+                .ptz.active {
+                    opacity: 1 !important;
+                }
+                /* only the thumb until touched; then the speed rings, out to twice the pad's size */
+                .ptz-move.joystick {
+                    place-items: center;
+                    background-color: transparent !important;
+                    touch-action: none;
+                }
+                .joystick::before {
+                    content: '';
+                    position: absolute;
+                    left: 50%;
+                    top: 50%;
+                    width: var(--disc, 200%);
+                    aspect-ratio: 1;
+                    transform: translate(-50%, -50%);
+                    border-radius: 50%;
+                    background: rgba(0, 0, 0, 0.3);
+                    opacity: 0;
+                    transition: opacity .15s;
+                    pointer-events: none;
+                }
+                .joystick.on::before {
+                    opacity: 1;
+                }
+                .joystick b {
+                    position: absolute;
+                    left: 50%;
+                    top: 50%;
+                    aspect-ratio: 1;
+                    transform: translate(-50%, -50%);
+                    box-sizing: border-box;
+                    border-radius: 50%;
+                    border: 1px solid rgba(255, 255, 255, 0.4);
+                    pointer-events: none;
+                    opacity: 0;
+                    transition: opacity .15s;
+                }
+                .joystick.on b {
+                    opacity: 1;
+                }
+                .joystick.on b.on {
+                    border: 2px solid rgba(255, 255, 255, 0.87);
+                }
+                .joystick i {
+                    width: 44%;
+                    height: 44%;
+                    border-radius: 50%;
+                    background: #ddd;
+                    opacity: 0.85;
+                    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+                    transition: transform .2s;
+                    pointer-events: none;
+                }
+                .joystick.on i {
+                    transition: none;
+                    background: #fff;
+                    opacity: 1;
                 }
                 .ptz-zoom, .ptz-focus {
                     position: relative;
@@ -526,11 +598,13 @@ class WebRTCCamera extends VideoRTC {
         `);
         card.insertAdjacentHTML('beforeend', `
             <div class="ptz">
-                <div class="ptz-move">
+                <div class="ptz-move${joystick ? ' joystick' : ''}">${joystick ? `
+                    ${speeds.slice(0, -1).map(() => '<b></b>').join('')}
+                    <i></i>` : `
                     <ha-icon class="right" icon="mdi:arrow-right"></ha-icon>
                     <ha-icon class="left" icon="mdi:arrow-left"></ha-icon>
                     <ha-icon class="up" icon="mdi:arrow-up"></ha-icon>
-                    <ha-icon class="down" icon="mdi:arrow-down"></ha-icon>
+                    <ha-icon class="down" icon="mdi:arrow-down"></ha-icon>`}
                 </div>
                 <div class="ptz-zoom">
                     <ha-icon class="zoom_in" icon="mdi:plus"></ha-icon>
@@ -546,18 +620,21 @@ class WebRTCCamera extends VideoRTC {
             </div>
         `);
 
-        const template = JSON.stringify(this.config.ptz);
-        const handle = path => {
+        // `${speed}` alone as a value becomes a number, not a string
+        const template = JSON.stringify(ptzConfig).replace(/"\$\{speed\}"/g, '${speed}');
+        // the arrows move at `speed`, the joystick at the speed of its band
+        // eslint-disable-next-line no-unused-vars
+        const handle = (path, speed = ptzConfig.speed !== undefined ? ptzConfig.speed : speeds[0].speed) => {
             if (!hasAction(path)) return;
             const states = this.hass ? this.hass.states : undefined;
-            const config = template.indexOf('${') < 0 ? this.config.ptz : JSON.parse(eval('`' + template + '`'));
+            const config = template.indexOf('${') < 0 ? ptzConfig : JSON.parse(eval('`' + template + '`'));
             const [domain, service] = (config['service_' + path] || config.service).split('.', 2);
             const data = config['data_' + path] || {};
             this.hass.callService(domain, service, data).catch(console.warn);
         };
         const ptz = this.querySelector('.ptz');
         for (const icon of ptz.querySelectorAll('ha-icon')) {
-            const value = this.config.ptz['icon_' + icon.className];
+            const value = ptzConfig['icon_' + icon.className];
             if (value) icon.setAttribute('icon', value);
         }
         for (const [start, end] of [['touchstart', 'touchend'], ['mousedown', 'mouseup']]) {
@@ -578,6 +655,241 @@ class WebRTCCamera extends VideoRTC {
                 }, {once: true});
             });
         }
+
+        if (joystick) this.renderJoystick(handle, hasAction, speeds, MIN_PX);
+    }
+
+    static get PTZ_DIRECTIONS() {
+        return ['right', 'up_right', 'up', 'up_left', 'left', 'down_left', 'down', 'down_right']; // counterclockwise
+    }
+
+    /**
+     * `ptz: {ui: joystick}`: a thumb joystick instead of the arrow pad. The angle picks a direction (8 when any
+     * diagonal has an action, else 4), the distance from the center a speed from `speeds`. It uses the same
+     * actions as the pad: `start_<dir>` when a move starts, `end_<dir>` when it stops; a direction with only a
+     * plain `<dir>` action gets it again every `repeat` ms (500) while held. `${speed}` in an action is the speed.
+     */
+    renderJoystick(handle, hasAction, speeds, MIN_PX) {
+        const EVERY = 100; // ms between actions while moving
+        const RESTART = 300; // ms between restarts for a new speed: a move can't change speed while it runs
+        const HYST = 0.15; // of the narrower of two bands: how far past an edge the thumb must go to change band
+        const repeat = parseInt(this.config.ptz.repeat) || 500;
+        const all = WebRTCCamera.PTZ_DIRECTIONS;
+        const has = dir => ['', 'start_', 'end_'].some(prefix => hasAction(prefix + dir));
+        const eight = all.some(dir => dir.includes('_') && has(dir));
+
+        const to = i => speeds[i] ? speeds[i].to : 1;
+        const from = i => i > 0 ? to(i - 1) : 0;
+        const width = i => i < 0 || i >= speeds.length ? 1 : to(i) - from(i);
+        const margin = (a, b) => HYST * Math.min(width(a), width(b));
+        const band = (f, cur) => {
+            if (cur >= 0 && f > from(cur) - margin(cur - 1, cur) && f < to(cur) + margin(cur, cur + 1)) return cur;
+            const i = speeds.findIndex(s => f < s.to);
+            return i < 0 ? speeds.length - 1 : i;
+        };
+
+        // The one wanted state, null (stopped) or {dir, speed}; reconcile() drives the camera toward it
+        let want = null, sent = null, last = 0, restarted = 0, timer, repeater;
+        const start = move => {
+            if (hasAction('start_' + move.dir)) {
+                handle('start_' + move.dir, move.speed);
+            } else if (hasAction(move.dir)) {
+                handle(move.dir, move.speed);
+                repeater = setInterval(() => handle(move.dir, move.speed), repeat);
+            }
+        };
+        const end = move => {
+            clearInterval(repeater);
+            handle('end_' + move.dir, move.speed);
+        };
+        const reconcile = () => {
+            clearTimeout(timer);
+            const now = performance.now();
+            if (!want) {
+                if (sent) {
+                    end(sent);
+                    sent = null;
+                    last = now;
+                }
+                return;
+            }
+            if (sent && sent.dir === want.dir && sent.speed === want.speed) return;
+            const respeed = sent && sent.dir === want.dir;
+            const wait = Math.max(last + EVERY, respeed ? restarted + RESTART : 0) - now;
+            if (wait > 0) {
+                timer = setTimeout(reconcile, wait);
+                return;
+            }
+            if (sent) end(sent);
+            if (respeed || !sent) restarted = now;
+            sent = want;
+            last = now;
+            start(sent);
+        };
+
+        const ptz = this.querySelector('.ptz');
+        const pad = this.querySelector('.joystick');
+        const rings = pad.querySelectorAll('b');
+        const thumb = pad.querySelector('i');
+        let level = -1, pointer = null, range = 0, reach = 0;
+        // Fit the rings in the card, measured when a touch starts: the outermost ring ends at the nearest edge of
+        // the card (at most twice the pad's radius away), so it is never cut off. Past it is the fastest speed.
+        const layout = () => {
+            const r = pad.getBoundingClientRect(), c = this.querySelector('.card').getBoundingClientRect();
+            const R = r.width / 2, x = r.left + R, y = r.top + R;
+            const room = Math.max(R, Math.min(2 * R, c.right - x, x - c.left, c.bottom - y, y - c.top));
+            const last = rings.length ? speeds[rings.length - 1].to : 1;
+            range = MIN_PX + (room - MIN_PX) / last;
+            rings.forEach((ring, i) => {
+                ring.style.width = 2 * (MIN_PX + speeds[i].to * (range - MIN_PX)) + 'px';
+            });
+            pad.style.setProperty('--disc', 2 * room + 'px');
+            reach = Math.max(0, room - thumb.offsetWidth / 2); // the whole thumb stays inside the outermost ring
+        };
+        const show = (x, y) => {
+            thumb.style.transform = `translate(${x}px, ${y}px)`;
+            // the ring at the band's outer edge; the fastest band has none, so its inner one
+            rings.forEach((ring, i) => ring.classList.toggle('on', i === Math.min(level, rings.length - 1)));
+        };
+        const move = ev => {
+            const r = pad.getBoundingClientRect(), R = r.width / 2;
+            const x = ev.clientX - r.left - R, y = ev.clientY - r.top - R;
+            const d = Math.hypot(x, y), k = d > reach ? reach / d : 1;
+            if (d >= MIN_PX) { // closer to the center there is no stable angle: keep what is moving
+                const lv = band(Math.min((d - MIN_PX) / (range - MIN_PX), 1), level);
+                if (lv !== level && level >= 0) this.haptic();
+                level = lv;
+                const sectors = eight ? 8 : 4;
+                const i = (Math.round(Math.atan2(-y, x) / (2 * Math.PI / sectors)) + sectors) % sectors;
+                want = {dir: all[i * 8 / sectors], speed: speeds[lv].speed};
+                reconcile();
+            }
+            show(x * k, y * k);
+        };
+        const stop = () => {
+            pointer = null;
+            level = -1;
+            pad.classList.remove('on');
+            ptz.classList.remove('active');
+            show(0, 0);
+            want = null;
+            reconcile();
+        };
+
+        pad.addEventListener('pointerdown', ev => {
+            if (pointer !== null || (ev.pointerType === 'mouse' && ev.button !== 0)) return;
+            ev.preventDefault();
+            pointer = ev.pointerId;
+            pad.setPointerCapture(ev.pointerId);
+            layout();
+            pad.classList.add('on');
+            ptz.classList.add('active');
+            this.haptic();
+            move(ev);
+        });
+        pad.addEventListener('pointermove', ev => {
+            if (ev.pointerId === pointer) move(ev);
+        });
+        for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+            pad.addEventListener(type, ev => {
+                if (ev.pointerId === pointer) stop();
+            });
+        }
+        // a release would never come when the page loses focus or is hidden
+        this.listenUI(window, 'blur', stop);
+        this.listenUI(document, 'visibilitychange', () => document.hidden && stop());
+        this.uiListeners.push(stop); // the card is rendered again: stop the camera
+    }
+
+    /**
+     * The `ptz` config with its `preset` filled in: ready-made actions for a camera integration, so the card
+     * config needs only the preset and the entity. Keys set in the card config win over the preset's.
+     * `speed` is the speed of a move, `${speed}` in an action; each preset defaults to the middle of its range.
+     * With `ui: joystick`, a preset also gives the joystick its `speeds` and, where the camera has them, diagonals.
+     */
+    static ptzConfig(ptz) {
+        const preset = {
+            icsee: WebRTCCamera.ptzIcsee, carecam: WebRTCCamera.ptzCarecam, onvif: WebRTCCamera.ptzOnvif,
+        }[ptz.preset];
+        if (!preset) return ptz;
+        const target = ptz.entity_id ? {entity_id: ptz.entity_id} : {};
+        // the camera's own direction for each screen direction, after `invert_x` and `invert_y`
+        const name = {
+            left: ptz.invert_x ? 'right' : 'left', right: ptz.invert_x ? 'left' : 'right',
+            up: ptz.invert_y ? 'down' : 'up', down: ptz.invert_y ? 'up' : 'down',
+        };
+        return Object.assign(preset(ptz, target, name), ptz);
+    }
+
+    // https://github.com/dbuezas/icsee-ptz: a Direction* command moves at `step` (1 slowest, 8 fastest) until Stop.
+    static ptzIcsee(ptz, target, lower) {
+        const name = {};
+        for (const dir in lower) name[dir] = lower[dir].charAt(0).toUpperCase() + lower[dir].slice(1);
+        const config = {
+            service: 'icsee_ptz.move',
+            speed: 5,
+            speeds: [1, 3, 5, 8],
+            data_home: Object.assign({cmd: 'GotoPreset', preset: ptz.home_preset || 0}, target),
+            data_long_home: Object.assign({cmd: 'SetPreset', preset: ptz.home_preset || 0}, target),
+        };
+        for (const dir of WebRTCCamera.PTZ_DIRECTIONS) {
+            const [a, b] = dir.split('_'); // up_left: the camera's name is LeftUp
+            const cmd = 'Direction' + (b ? name[b] + name[a] : name[a]);
+            config['data_start_' + dir] = Object.assign({cmd, step: '${speed}'}, target);
+            config['data_end_' + dir] = Object.assign({cmd: 'Stop'}, target);
+        }
+        if (ptz.zoom) {
+            for (const [dir, cmd] of [['zoom_in', 'ZoomTile'], ['zoom_out', 'ZoomWide']]) {
+                config['data_start_' + dir] = Object.assign({cmd, step: 5}, target);
+                config['data_end_' + dir] = Object.assign({cmd: 'Stop'}, target);
+            }
+        }
+        return config;
+    }
+
+    // https://github.com/dbuezas/carecam-ptz: `carecam.ptz` with a direction keeps moving (in short steps that end
+    // by themselves) until `stop`; `step` (1 to 20) is the size of those steps, so bigger is faster.
+    // The lenses are the zoom buttons.
+    static ptzCarecam(ptz, target, name) {
+        const config = {
+            service: 'carecam.ptz',
+            speed: 11,
+            speeds: [2, 5, 10, 20],
+            data_zoom_in: Object.assign({action: 'tele'}, target),
+            data_zoom_out: Object.assign({action: 'wide'}, target),
+        };
+        for (const dir of ['left', 'right', 'up', 'down']) {
+            config['data_start_' + dir] = Object.assign({action: name[dir], step: '${speed}'}, target);
+            config['data_end_' + dir] = Object.assign({action: 'stop'}, target);
+        }
+        return config;
+    }
+
+    // Home Assistant's ONVIF integration: `onvif.ptz` with ContinuousMove moves at `distance` (0 to 1) as the
+    // velocity; `continuous_duration: 0` keeps it moving until the Stop sent on release.
+    static ptzOnvif(ptz, target, name) {
+        const move = fields => Object.assign({
+            move_mode: 'ContinuousMove', distance: '${speed}', continuous_duration: 0,
+        }, fields, target);
+        const stop = Object.assign({move_mode: 'Stop'}, target);
+        const config = {service: 'onvif.ptz', speed: 0.5, speeds: [0.1, 0.3, 0.6, 1]};
+        for (const dir of WebRTCCamera.PTZ_DIRECTIONS) {
+            const fields = {};
+            for (const part of dir.split('_')) {
+                fields[part === 'left' || part === 'right' ? 'pan' : 'tilt'] = name[part].toUpperCase();
+            }
+            config['data_start_' + dir] = move(fields);
+            config['data_end_' + dir] = stop;
+        }
+        if (ptz.zoom) {
+            config.data_start_zoom_in = move({zoom: 'ZOOM_IN'});
+            config.data_start_zoom_out = move({zoom: 'ZOOM_OUT'});
+            config.data_end_zoom_in = config.data_end_zoom_out = stop;
+        }
+        if (ptz.home_preset !== undefined) {
+            config.data_home = Object.assign({move_mode: 'GotoPreset', preset: String(ptz.home_preset)}, target);
+        }
+        return config;
     }
 
     saveScreenshot() {
