@@ -204,6 +204,27 @@ class WebRTCCamera extends VideoRTC {
         this.renderCustomUI();
         this.renderShortcuts();
         this.renderStyle();
+        this.renderAppPiP();
+    }
+
+    /**
+     * The Home Assistant Android app shrinks its whole window into a picture-in-picture window when Home is
+     * pressed while the video is fullscreen. Buttons can't be pressed there, so hide everything but the video.
+     * The page is not told about this; it only sees its window, still fullscreen, become much smaller than
+     * it was earlier in the same fullscreen.
+     */
+    renderAppPiP() {
+        const card = this.querySelector('.card');
+        let largest = 0; // the largest window size seen in the current fullscreen
+        const update = () => {
+            const fullscreen = this.getRootNode().fullscreenElement === this;
+            const size = Math.max(window.innerWidth, window.innerHeight);
+            largest = fullscreen ? Math.max(largest, size) : 0;
+            card.classList.toggle('app-pip', fullscreen && size < largest * 0.6);
+        };
+        this.listenUI(window, 'resize', update);
+        this.listenUI(this, 'fullscreenchange', update);
+        update();
     }
 
     listenUI(target, type, listener) {
@@ -353,6 +374,9 @@ class WebRTCCamera extends VideoRTC {
                 cursor: pointer;
                 opacity: 0.6;
                 pointer-events: auto;
+            }
+            .card.app-pip > :not(.player) {
+                display: none !important;
             }
         </style>
         <ha-card class="card">
