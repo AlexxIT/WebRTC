@@ -322,7 +322,7 @@ ptz:
 
 **PTZ presets**
 
-For some camera integrations, `preset` fills in all the PTZ actions, so the card needs only the preset and the camera. `speed` sets how fast the arrows move the camera (`${speed}` in an action); by default it is the middle of the integration's range. `invert_x` and `invert_y` are for cameras that move the other way. Keys set in `ptz` win over the preset's.
+For some camera integrations, `preset` fills in all the PTZ actions, so the card needs only the preset and the camera. `speed` sets how fast the arrows move the camera (`${speed}` in an action); by default it is the middle of the integration's range. `invert_x` and `invert_y` are for cameras that move the other way. Keys set in `ptz` win over the preset's. With `ui: joystick` (see below), a preset also gives the joystick its 4 speeds and, for `onvif` and `icsee`, the diagonals.
 
 | preset    | integration                                                          | `entity_id`          | `speed`         | also                                                                   |
 |-----------|----------------------------------------------------------------------|----------------------|-----------------|------------------------------------------------------------------------|

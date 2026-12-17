@@ -805,6 +805,7 @@ class WebRTCCamera extends VideoRTC {
      * The `ptz` config with its `preset` filled in: ready-made actions for a camera integration, so the card
      * config needs only the preset and the entity. Keys set in the card config win over the preset's.
      * `speed` is the speed of a move, `${speed}` in an action; each preset defaults to the middle of its range.
+     * With `ui: joystick`, a preset also gives the joystick its `speeds` and, where the camera has them, diagonals.
      */
     static ptzConfig(ptz) {
         const preset = {
@@ -827,11 +828,14 @@ class WebRTCCamera extends VideoRTC {
         const config = {
             service: 'icsee_ptz.move',
             speed: 5,
+            speeds: [1, 3, 5, 8],
             data_home: Object.assign({cmd: 'GotoPreset', preset: ptz.home_preset || 0}, target),
             data_long_home: Object.assign({cmd: 'SetPreset', preset: ptz.home_preset || 0}, target),
         };
-        for (const dir of ['left', 'right', 'up', 'down']) {
-            config['data_start_' + dir] = Object.assign({cmd: 'Direction' + name[dir], step: '${speed}'}, target);
+        for (const dir of WebRTCCamera.PTZ_DIRECTIONS) {
+            const [a, b] = dir.split('_'); // up_left: the camera's name is LeftUp
+            const cmd = 'Direction' + (b ? name[b] + name[a] : name[a]);
+            config['data_start_' + dir] = Object.assign({cmd, step: '${speed}'}, target);
             config['data_end_' + dir] = Object.assign({cmd: 'Stop'}, target);
         }
         if (ptz.zoom) {
@@ -850,6 +854,7 @@ class WebRTCCamera extends VideoRTC {
         const config = {
             service: 'carecam.ptz',
             speed: 11,
+            speeds: [2, 5, 10, 20],
             data_zoom_in: Object.assign({action: 'tele'}, target),
             data_zoom_out: Object.assign({action: 'wide'}, target),
         };
@@ -863,18 +868,22 @@ class WebRTCCamera extends VideoRTC {
     // Home Assistant's ONVIF integration: `onvif.ptz` with ContinuousMove moves at `distance` (0 to 1) as the
     // velocity; `continuous_duration: 0` keeps it moving until the Stop sent on release.
     static ptzOnvif(ptz, target, name) {
-        const move = (field, value) => Object.assign({
-            move_mode: 'ContinuousMove', [field]: value.toUpperCase(), distance: '${speed}', continuous_duration: 0,
-        }, target);
+        const move = fields => Object.assign({
+            move_mode: 'ContinuousMove', distance: '${speed}', continuous_duration: 0,
+        }, fields, target);
         const stop = Object.assign({move_mode: 'Stop'}, target);
-        const config = {service: 'onvif.ptz', speed: 0.5};
-        for (const dir of ['left', 'right', 'up', 'down']) {
-            config['data_start_' + dir] = move(dir === 'left' || dir === 'right' ? 'pan' : 'tilt', name[dir]);
+        const config = {service: 'onvif.ptz', speed: 0.5, speeds: [0.1, 0.3, 0.6, 1]};
+        for (const dir of WebRTCCamera.PTZ_DIRECTIONS) {
+            const fields = {};
+            for (const part of dir.split('_')) {
+                fields[part === 'left' || part === 'right' ? 'pan' : 'tilt'] = name[part].toUpperCase();
+            }
+            config['data_start_' + dir] = move(fields);
             config['data_end_' + dir] = stop;
         }
         if (ptz.zoom) {
-            config.data_start_zoom_in = move('zoom', 'zoom_in');
-            config.data_start_zoom_out = move('zoom', 'zoom_out');
+            config.data_start_zoom_in = move({zoom: 'ZOOM_IN'});
+            config.data_start_zoom_out = move({zoom: 'ZOOM_OUT'});
             config.data_end_zoom_in = config.data_end_zoom_out = stop;
         }
         if (ptz.home_preset !== undefined) {
