@@ -80,6 +80,8 @@ class WebRTCCamera extends VideoRTC {
          *     ptz:{
          *         opacity: number|string,
          *         service: string,
+         *         preset: 'icsee'|'carecam'|'onvif',
+         *         speed: number,
          *         data_left, data_up, data_right, data_down, data_zoom_in, data_zoom_out, data_focus_in, data_focus_out, data_home
          *     },
          *     shortcuts:Array<{ name:string, icon:string }>,
@@ -416,9 +418,10 @@ class WebRTCCamera extends VideoRTC {
 
     renderPTZ() {
         if (!this.config.ptz) return;
+        const ptzConfig = WebRTCCamera.ptzConfig(this.config.ptz);
 
-        const hasAction = path => this.config.ptz['service_' + path] ||
-            (this.config.ptz.service && this.config.ptz['data_' + path]);
+        const hasAction = path => ptzConfig['service_' + path] ||
+            (ptzConfig.service && ptzConfig['data_' + path]);
         let hasMove = false;
         let hasZoom = false;
         let hasFocus = false;
@@ -432,7 +435,7 @@ class WebRTCCamera extends VideoRTC {
         }
         if (!hasMove && !hasZoom && !hasFocus && !hasHome) return;
 
-        const opacity = parseFloat(this.config.ptz.opacity);
+        const opacity = parseFloat(ptzConfig.opacity);
         const card = this.querySelector('.card');
         card.insertAdjacentHTML('beforebegin', `
             <style>
@@ -546,18 +549,20 @@ class WebRTCCamera extends VideoRTC {
             </div>
         `);
 
-        const template = JSON.stringify(this.config.ptz);
+        // `${speed}` alone as a value becomes a number, not a string
+        const template = JSON.stringify(ptzConfig).replace(/"\$\{speed\}"/g, '${speed}');
         const handle = path => {
             if (!hasAction(path)) return;
             const states = this.hass ? this.hass.states : undefined;
-            const config = template.indexOf('${') < 0 ? this.config.ptz : JSON.parse(eval('`' + template + '`'));
+            const speed = ptzConfig.speed;
+            const config = template.indexOf('${') < 0 ? ptzConfig : JSON.parse(eval('`' + template + '`'));
             const [domain, service] = (config['service_' + path] || config.service).split('.', 2);
             const data = config['data_' + path] || {};
             this.hass.callService(domain, service, data).catch(console.warn);
         };
         const ptz = this.querySelector('.ptz');
         for (const icon of ptz.querySelectorAll('ha-icon')) {
-            const value = this.config.ptz['icon_' + icon.className];
+            const value = ptzConfig['icon_' + icon.className];
             if (value) icon.setAttribute('icon', value);
         }
         for (const [start, end] of [['touchstart', 'touchend'], ['mousedown', 'mouseup']]) {
@@ -578,6 +583,88 @@ class WebRTCCamera extends VideoRTC {
                 }, {once: true});
             });
         }
+    }
+
+    /**
+     * The `ptz` config with its `preset` filled in: ready-made actions for a camera integration, so the card
+     * config needs only the preset and the entity. Keys set in the card config win over the preset's.
+     * `speed` is the speed of a move, `${speed}` in an action; each preset defaults to the middle of its range.
+     */
+    static ptzConfig(ptz) {
+        const preset = {
+            icsee: WebRTCCamera.ptzIcsee, carecam: WebRTCCamera.ptzCarecam, onvif: WebRTCCamera.ptzOnvif,
+        }[ptz.preset];
+        if (!preset) return ptz;
+        const target = ptz.entity_id ? {entity_id: ptz.entity_id} : {};
+        // the camera's own direction for each screen direction, after `invert_x` and `invert_y`
+        const name = {
+            left: ptz.invert_x ? 'right' : 'left', right: ptz.invert_x ? 'left' : 'right',
+            up: ptz.invert_y ? 'down' : 'up', down: ptz.invert_y ? 'up' : 'down',
+        };
+        return Object.assign(preset(ptz, target, name), ptz);
+    }
+
+    // https://github.com/dbuezas/icsee-ptz: a Direction* command moves at `step` (1 slowest, 8 fastest) until Stop.
+    static ptzIcsee(ptz, target, lower) {
+        const name = {};
+        for (const dir in lower) name[dir] = lower[dir].charAt(0).toUpperCase() + lower[dir].slice(1);
+        const config = {
+            service: 'icsee_ptz.move',
+            speed: 5,
+            data_home: Object.assign({cmd: 'GotoPreset', preset: ptz.home_preset || 0}, target),
+            data_long_home: Object.assign({cmd: 'SetPreset', preset: ptz.home_preset || 0}, target),
+        };
+        for (const dir of ['left', 'right', 'up', 'down']) {
+            config['data_start_' + dir] = Object.assign({cmd: 'Direction' + name[dir], step: '${speed}'}, target);
+            config['data_end_' + dir] = Object.assign({cmd: 'Stop'}, target);
+        }
+        if (ptz.zoom) {
+            for (const [dir, cmd] of [['zoom_in', 'ZoomTile'], ['zoom_out', 'ZoomWide']]) {
+                config['data_start_' + dir] = Object.assign({cmd, step: 5}, target);
+                config['data_end_' + dir] = Object.assign({cmd: 'Stop'}, target);
+            }
+        }
+        return config;
+    }
+
+    // https://github.com/dbuezas/carecam-ptz: `carecam.ptz` with a direction keeps moving (in short steps that end
+    // by themselves) until `stop`; `step` (1 to 20) is the size of those steps, so bigger is faster.
+    // The lenses are the zoom buttons.
+    static ptzCarecam(ptz, target, name) {
+        const config = {
+            service: 'carecam.ptz',
+            speed: 11,
+            data_zoom_in: Object.assign({action: 'tele'}, target),
+            data_zoom_out: Object.assign({action: 'wide'}, target),
+        };
+        for (const dir of ['left', 'right', 'up', 'down']) {
+            config['data_start_' + dir] = Object.assign({action: name[dir], step: '${speed}'}, target);
+            config['data_end_' + dir] = Object.assign({action: 'stop'}, target);
+        }
+        return config;
+    }
+
+    // Home Assistant's ONVIF integration: `onvif.ptz` with ContinuousMove moves at `distance` (0 to 1) as the
+    // velocity; `continuous_duration: 0` keeps it moving until the Stop sent on release.
+    static ptzOnvif(ptz, target, name) {
+        const move = (field, value) => Object.assign({
+            move_mode: 'ContinuousMove', [field]: value.toUpperCase(), distance: '${speed}', continuous_duration: 0,
+        }, target);
+        const stop = Object.assign({move_mode: 'Stop'}, target);
+        const config = {service: 'onvif.ptz', speed: 0.5};
+        for (const dir of ['left', 'right', 'up', 'down']) {
+            config['data_start_' + dir] = move(dir === 'left' || dir === 'right' ? 'pan' : 'tilt', name[dir]);
+            config['data_end_' + dir] = stop;
+        }
+        if (ptz.zoom) {
+            config.data_start_zoom_in = move('zoom', 'zoom_in');
+            config.data_start_zoom_out = move('zoom', 'zoom_out');
+            config.data_end_zoom_in = config.data_end_zoom_out = stop;
+        }
+        if (ptz.home_preset !== undefined) {
+            config.data_home = Object.assign({move_mode: 'GotoPreset', preset: String(ptz.home_preset)}, target);
+        }
+        return config;
     }
 
     saveScreenshot() {

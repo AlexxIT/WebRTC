@@ -320,6 +320,27 @@ ptz:
   service_down: shell_command.street_turn_down
 ```
 
+**PTZ presets**
+
+For some camera integrations, `preset` fills in all the PTZ actions, so the card needs only the preset and the camera. `speed` sets how fast the arrows move the camera (`${speed}` in an action); by default it is the middle of the integration's range. `invert_x` and `invert_y` are for cameras that move the other way. Keys set in `ptz` win over the preset's.
+
+| preset    | integration                                                          | `entity_id`          | `speed`         | also                                                                   |
+|-----------|----------------------------------------------------------------------|----------------------|-----------------|------------------------------------------------------------------------|
+| `onvif`   | [ONVIF](https://www.home-assistant.io/integrations/onvif/)           | the ONVIF camera     | 0 to 1, `0.5`   | `zoom: true` for zoom buttons, `home_preset` for a home button          |
+| `icsee`   | [iCSee PTZ](https://github.com/dbuezas/icsee-ptz)                    | the motion sensor    | 1 to 8, `5`     | home button (tap: go to `home_preset`, hold: save it), `zoom: true`   |
+| `carecam` | [CareCam PTZ](https://github.com/dbuezas/carecam-ptz)                | the camera           | 1 to 20, `11`   | the lenses as zoom buttons (`+`: tele, `-`: wide)                     |
+
+```yaml
+ptz:
+  preset: onvif
+  entity_id: camera.garden
+  speed: 0.3  # optional
+  invert_x: false  # optional
+  invert_y: false  # optional
+  zoom: true  # optional
+  home_preset: 1  # optional
+```
+
 **Shortcuts**
 
 ```yaml
