@@ -204,6 +204,13 @@ export class VideoRTC extends HTMLElement {
             this.disconnectTID = 0;
         }
 
+        // Force clean reset if WebRTC/WebSocket froze while app was suspended in background
+        if (this.pc && (this.pc.connectionState === 'failed' || this.pc.connectionState === 'disconnected' || this.pc.connectionState === 'closed')) {
+            this.ondisconnect();
+        } else if (this.ws && this.pcState !== WebSocket.OPEN && (Date.now() - this.connectTS > 3000)) {
+            this.ondisconnect();
+        }
+
         // because video autopause on disconnected from DOM
         if (this.video) {
             const seek = this.video.seekable;
@@ -215,7 +222,9 @@ export class VideoRTC extends HTMLElement {
             this.oninit();
         }
 
-        this.onconnect();
+        if (!document.hidden) {
+            this.onconnect();
+        }
     }
 
     /**
@@ -497,16 +506,13 @@ export class VideoRTC extends HTMLElement {
                 }, {once: true});
                 video2.srcObject = new MediaStream(tracks);
             } else if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') {
-                // release the microphone, a new one is requested on reconnect
-                pc.getSenders().forEach(sender => {
-                    if (sender.track) sender.track.stop();
-                });
-                pc.close(); // stop next events
-
-                this.pcState = WebSocket.CLOSED;
-                this.pc = null;
-
-                this.onconnect();
+                this.ondisconnect();
+                if (this.isConnected && !document.hidden && !this.reconnectTID) {
+                    this.reconnectTID = setTimeout(() => {
+                        this.reconnectTID = 0;
+                        this.onconnect();
+                    }, 500);
+                }
             }
         });
 
