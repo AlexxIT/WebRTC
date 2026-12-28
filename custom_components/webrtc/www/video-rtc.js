@@ -628,7 +628,7 @@ export class VideoRTC extends HTMLElement {
         this.onmessage['hls'] = msg => {
             if (msg.type !== 'hls') return;
 
-            const url = 'http' + this.wsURL.substring(2, this.wsURL.indexOf('/ws')) + '/hls/';
+            const url = 'http' + this.wsURL.substring(2, this.wsURL.lastIndexOf('/ws')) + '/hls/';
             const playlist = msg.value.replace('hls/', url);
             this.video.src = 'data:application/vnd.apple.mpegurl;base64,' + btoa(playlist);
             this.play();
