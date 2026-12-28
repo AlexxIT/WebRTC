@@ -134,14 +134,15 @@ Authenticated, active Home Assistant users can use the card subject to their per
 
 For shared dashboards, prefer `entity` or a configured go2rtc stream name. A configured go2rtc stream name also avoids embedding camera credentials in the dashboard configuration.
 
-In **Settings → Devices & services → WebRTC Camera → Configure**, administrators can independently enable two options (both disabled by default):
+In **Settings → Devices & services → WebRTC Camera → Configure**, administrators can change the following options. Each is disabled by default.
 
 - **Allow arbitrary stream and poster URLs for non-admin users**: allows arbitrary go2rtc sources and server-side Jinja2 templates in both `url` and `poster`.
 - **Allow custom go2rtc servers for non-admin users**: allows the `server` override, including with `entity` sources.
+- **Ignore SSL certificate verification for go2rtc**: allows Home Assistant to connect to go2rtc servers with self-signed certificates.
 
-Both options require read access to all entities. They take effect for new requests without restarting Home Assistant and do not change checks for literal entity IDs or authentication. Administrator-only restrictions on `url`, `poster` and `server` elsewhere in this document describe the default configuration.
+The two non-admin user access options require read access to all entities. They take effect for new requests without restarting Home Assistant and do not change checks for literal entity IDs or authentication. Administrator-only restrictions on `url`, `poster` and `server` elsewhere in this document describe the default configuration.
 
-**Security warning:** only enable these options if you trust these users. Arbitrary URLs may access internal services, evaluate Home Assistant templates and, depending on go2rtc configuration, execute commands on the streaming server. Custom servers may receive camera URLs including credentials and allow requests to internal services. Disabling either option affects new requests only; existing connections are not terminated.
+**Security warning:** only enable the two non-admin user access options if you trust these users. Arbitrary URLs may access internal services, evaluate Home Assistant templates and, depending on go2rtc configuration, execute commands on the streaming server. Custom servers may receive camera URLs including credentials and allow requests to internal services. Enable the SSL option only when you trust the server and network.
 
 Stream names are not linked to Home Assistant entities: every user with read access to all entities can open any stream configured in go2rtc, including streams not shown on their dashboards. By default, a name containing `:` or `{` is treated as a source or template and requires administrator access.
 

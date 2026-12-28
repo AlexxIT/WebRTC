@@ -10,7 +10,13 @@ from homeassistant.config_entries import ConfigFlow, OptionsFlow
 from homeassistant.const import CONF_URL, CONF_USERNAME, CONF_PASSWORD
 from homeassistant.core import callback
 
-from . import CONF_ALLOW_UNSAFE_SERVER, CONF_ALLOW_UNSAFE_URLS, DOMAIN, utils
+from . import (
+    CONF_ALLOW_UNSAFE_SERVER,
+    CONF_ALLOW_UNSAFE_URLS,
+    CONF_IGNORE_SSL_VERIFICATION,
+    DOMAIN,
+    utils,
+)
 
 # links for the user step description (hassfest does not allow URLs inside translations)
 USER_PLACEHOLDERS = {
@@ -32,8 +38,11 @@ class FlowHandler(ConfigFlow, domain=DOMAIN):
         if self._async_current_entries():
             return self.async_abort(reason="single_instance_allowed")
 
+        errors = None
+        ignore_ssl_verification = False
         if user_input is not None:
             url = user_input.get(CONF_URL)
+            ignore_ssl_verification = user_input.get(CONF_IGNORE_SSL_VERIFICATION, False)
             if not url:
                 # Only a locally managed binary requires a supported architecture.
                 if not utils.get_arch() and not await utils.check_go2rtc(self.hass):
@@ -46,39 +55,38 @@ class FlowHandler(ConfigFlow, domain=DOMAIN):
                 if not await self.hass.async_add_executor_job(os.path.isfile, config):
                     return await self.async_step_config(None)
 
-            # check if go2rtc url from user input available
-            elif not await utils.check_go2rtc(self.hass, url):
-                return self.async_show_form(
-                    step_id="user",
-                    data_schema=vol.Schema(
-                        {
-                            vol.Optional(CONF_URL, default=url): cv.string,
-                        }
-                    ),
-                    errors={"base": "connect"},
-                    description_placeholders=USER_PLACEHOLDERS,
+            elif not await utils.check_go2rtc(
+                self.hass, url, verify_ssl=not ignore_ssl_verification
+            ):
+                errors = {"base": "connect"}
+
+            if errors is None:
+                return self.async_create_entry(
+                    title="WebRTC Camera",
+                    data={CONF_URL: url} if url else {},
+                    options={CONF_IGNORE_SSL_VERIFICATION: ignore_ssl_verification},
                 )
-
-            return self.async_create_entry(title="WebRTC Camera", data=user_input)
-
-        # check if go2rtc already exists on same server
-        tests = await asyncio.gather(
-            utils.check_go2rtc(self.hass),
-            # if go2rtc inside frigate addon with closed public port
-            utils.check_go2rtc(self.hass, "http://ccab4aaf-frigate:1984"),
-            utils.check_go2rtc(self.hass, "http://ccab4aaf-frigate-fa:1984"),
-            utils.check_go2rtc(self.hass, "http://ccab4aaf-frigate-beta:1984"),
-        )
-
-        url = next((url for url in tests if url), vol.UNDEFINED)
+        else:
+            # Check for local go2rtc and Frigate instances.
+            tests = await asyncio.gather(
+                utils.check_go2rtc(self.hass),
+                utils.check_go2rtc(self.hass, "http://ccab4aaf-frigate:1984"),
+                utils.check_go2rtc(self.hass, "http://ccab4aaf-frigate-fa:1984"),
+                utils.check_go2rtc(self.hass, "http://ccab4aaf-frigate-beta:1984"),
+            )
+            url = next((url for url in tests if url), vol.UNDEFINED)
 
         return self.async_show_form(
             step_id="user",
             data_schema=vol.Schema(
                 {
                     vol.Optional(CONF_URL, default=url): cv.string,
+                    vol.Optional(
+                        CONF_IGNORE_SSL_VERIFICATION, default=ignore_ssl_verification
+                    ): cv.boolean,
                 }
             ),
+            errors=errors,
             description_placeholders=USER_PLACEHOLDERS,
         )
 
@@ -143,6 +151,10 @@ class OptionsFlowHandler(OptionsFlow):
                     vol.Required(
                         CONF_ALLOW_UNSAFE_SERVER,
                         default=self._initial_options.get(CONF_ALLOW_UNSAFE_SERVER, False),
+                    ): cv.boolean,
+                    vol.Required(
+                        CONF_IGNORE_SSL_VERIFICATION,
+                        default=self._initial_options.get(CONF_IGNORE_SSL_VERIFICATION, False),
                     ): cv.boolean,
                 }
             ),
