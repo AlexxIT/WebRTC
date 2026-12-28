@@ -173,6 +173,7 @@ class WebRTCCamera extends VideoRTC {
 
     disconnectedCallback() {
         this.stopLiveIndicator();
+        if (this.updateAppPiP) this.updateAppPiP();
         super.disconnectedCallback();
     }
 
@@ -212,18 +213,23 @@ class WebRTCCamera extends VideoRTC {
      * pressed while the video is fullscreen. Buttons can't be pressed there, so hide everything but the video.
      * The page is not told about this; it only sees its window, still fullscreen, become much smaller than
      * it was earlier in the same fullscreen.
+     * The window listener is there only while the card is fullscreen and connected, so it never keeps a
+     * removed card alive.
      */
     renderAppPiP() {
         const card = this.querySelector('.card');
         let largest = 0; // the largest window size seen in the current fullscreen
         const update = () => {
-            const fullscreen = this.getRootNode().fullscreenElement === this;
+            const fullscreen = this.isConnected && this.getRootNode().fullscreenElement === this;
             const size = Math.max(window.innerWidth, window.innerHeight);
             largest = fullscreen ? Math.max(largest, size) : 0;
             card.classList.toggle('app-pip', fullscreen && size < largest * 0.6);
+            if (fullscreen) window.addEventListener('resize', update);
+            else window.removeEventListener('resize', update);
         };
-        this.listenUI(window, 'resize', update);
+        this.updateAppPiP = update;
         this.listenUI(this, 'fullscreenchange', update);
+        this.uiListeners.push(() => window.removeEventListener('resize', update));
         update();
     }
 
