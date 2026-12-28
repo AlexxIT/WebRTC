@@ -27,6 +27,18 @@
       }
     }
   },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Câmara WebRTC",
+        "description": "Aviso: estas opções reduzem a segurança. URLs arbitrários podem expor serviços internos e modelos e, consoante a configuração do go2rtc, permitir a execução de comandos. Servidores personalizados podem receber URLs de câmaras com credenciais e aceder a serviços internos. Ative apenas para utilizadores de confiança.",
+        "data": {
+          "allow_unsafe_urls": "Permitir URLs arbitrários de stream e de imagem de capa a utilizadores não administradores",
+          "allow_unsafe_server": "Permitir servidores go2rtc personalizados a utilizadores não administradores"
+        }
+      }
+    }
+  },
   "services": {
     "create_link": {
       "name": "Criar Link",
